@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +21,15 @@ export function DashboardShell({ displayName, email, preview = false, children }
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
   const [loggingOut, setLoggingOut] = useState(false);
+  const mobileNavRef = useRef<HTMLElement>(null);
+
+  // Navegação móvel: centra a página ativa (só na horizontal, sem mexer no scroll da página).
+  useEffect(() => {
+    const nav = mobileNavRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2, behavior: "smooth" });
+  }, [pathname]);
 
   // Se a sessão terminar noutro separador, sai também daqui.
   useEffect(() => {
@@ -56,7 +65,7 @@ export function DashboardShell({ displayName, email, preview = false, children }
 
   return (
     <div className="flex min-h-screen bg-nevoa text-noite">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-6 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white p-6 md:flex">
         <Logo href="/dashboard" className="mb-12" />
 
         <p className="mb-4 text-xs font-bold uppercase tracking-widest text-slate-400">
@@ -84,7 +93,7 @@ export function DashboardShell({ displayName, email, preview = false, children }
           })}
         </nav>
 
-        <div className="relative mt-auto overflow-hidden rounded-2xl bg-noite p-5 text-white">
+        <div className="relative mt-auto shrink-0 overflow-hidden rounded-2xl bg-noite p-5 text-white">
           <BrandMark tone="dark" className="mb-4 h-6 w-auto" />
           <p className="font-display font-semibold">Estuda com inteligência.</p>
           <p className="mt-2 text-xs leading-5 text-slate-300">
@@ -138,8 +147,9 @@ export function DashboardShell({ displayName, email, preview = false, children }
         </header>
 
         <nav
+          ref={mobileNavRef}
           aria-label="Navegação principal (móvel)"
-          className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-5 py-3 md:hidden"
+          className="relative flex gap-2 overflow-x-auto scroll-px-5 border-b border-slate-200 bg-white px-5 py-3 [scrollbar-width:none] md:hidden"
         >
           {DASHBOARD_NAV.map((item) => {
             const active = isActive(pathname, item.href);
@@ -158,7 +168,10 @@ export function DashboardShell({ displayName, email, preview = false, children }
           })}
         </nav>
 
-        <div className="mx-auto max-w-7xl space-y-8 p-5 md:p-10">{children}</div>
+        {/* Cada página entra com um fade suave ao navegar. */}
+        <div key={pathname} className="animate-fade-up mx-auto max-w-7xl space-y-8 p-5 md:p-10">
+          {children}
+        </div>
       </section>
     </div>
   );

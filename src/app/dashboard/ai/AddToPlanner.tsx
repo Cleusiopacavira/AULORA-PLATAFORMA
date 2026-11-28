@@ -95,7 +95,7 @@ export function AddToPlanner({ text }: { text: string }) {
 
   if (added) {
     return (
-      <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+      <p className="animate-scale-in mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
         <Icon name="check" size={16} className="shrink-0" />
         {added.count === 1 ? "1 sessão adicionada" : `${added.count} sessões adicionadas`} ao Planner.
         <Link href={`/dashboard/planner?semana=${added.week}`} className="font-semibold underline underline-offset-2">
@@ -112,7 +112,7 @@ export function AddToPlanner({ text }: { text: string }) {
       <button
         type="button"
         onClick={openDialog}
-        className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-aurora-50 px-3 text-sm font-semibold text-eletrico ring-1 ring-inset ring-eletrico/20 transition hover:bg-aurora-100"
+        className="animate-fade-up mt-3 inline-flex h-9 items-center gap-2 rounded-lg bg-aurora-50 px-3 text-sm font-semibold text-eletrico ring-1 ring-inset ring-eletrico/20 transition hover:bg-aurora-100"
       >
         <Icon name="calendar" size={16} />
         Adicionar ao Planner
@@ -181,12 +181,13 @@ export function AddToPlanner({ text }: { text: string }) {
               </label>
 
               <ul className="space-y-3">
-                {rows.map((r) => {
+                {rows.map((r, idx) => {
                   const subject = subjects.find((s) => s.id === r.subject_id);
                   return (
                     <li
                       key={r.key}
-                      className={`rounded-xl p-3 ring-1 transition ${
+                      style={{ animationDelay: `${Math.min(idx, 10) * 50}ms` }}
+                      className={`animate-fade-up rounded-xl p-3 ring-1 transition ${
                         r.selected ? "bg-white ring-slate-200" : "bg-slate-50 opacity-60 ring-slate-100"
                       }`}
                     >

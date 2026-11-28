@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { buildAcademicContext } from "@/lib/ai/context";
 import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
 import { aiClient, logProviderError, rateLimited } from "@/lib/ai/providers";
+import { ensureConversation, saveMessage } from "@/lib/ai/history";
 
 /*
  * POST /api/ai/chat — conversa com a AULORA AI, resposta em streaming de texto simples.
@@ -107,13 +108,24 @@ export async function POST(request: Request) {
 
   const metaName = auth.user.user_metadata?.full_name;
   const displayName = typeof metaName === "string" && metaName.trim() ? metaName.trim() : "Estudante";
-  const context = await buildAcademicContext(displayName);
   const userId = auth.user.id;
+  const question = history[history.length - 1].content;
+
+  // Contexto académico + conversa onde gravar (o histórico é opcional: se falhar, a conversa continua).
+  const requestedId = (body as { conversationId?: unknown }).conversationId;
+  const [context, conversationId] = await Promise.all([
+    buildAcademicContext(displayName),
+    ensureConversation(supabase, userId, requestedId, question).then(async (id) => {
+      if (id) await saveMessage(supabase, userId, id, "user", question);
+      return id;
+    }),
+  ]);
 
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let answer = ""; // só o texto do modelo (sem avisos), para o histórico
       const send = (text: string) => controller.enqueue(encoder.encode(text));
       try {
         for (const provider of providers) {
@@ -121,6 +133,7 @@ export async function POST(request: Request) {
           try {
             const finishReason = await streamFrom(provider, history, context, userId, request.signal, (t) => {
               sentAny = true;
+              answer += t;
               send(t);
             });
             if (!sentAny) throw new Error("resposta vazia");
@@ -142,7 +155,13 @@ export async function POST(request: Request) {
         }
         send("⚠ A AULORA AI está temporariamente indisponível. Tenta novamente daqui a pouco.");
       } finally {
-        controller.close();
+        // Grava antes de fechar: em serverless a função pode parar logo a seguir à resposta terminar.
+        if (conversationId && answer.trim()) await saveMessage(supabase, userId, conversationId, "assistant", answer);
+        try {
+          controller.close();
+        } catch {
+          // O estudante já fechou a ligação.
+        }
       }
     },
   });
@@ -152,6 +171,7 @@ export async function POST(request: Request) {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      ...(conversationId ? { "X-Conversation-Id": conversationId } : {}),
     },
   });
 }

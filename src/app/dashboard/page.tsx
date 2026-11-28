@@ -40,7 +40,7 @@ function StatCard({
   alert?: boolean;
 }) {
   return (
-    <Link href={href} className="group rounded-2xl bg-white p-5 ring-1 ring-slate-200 transition hover:ring-eletrico">
+    <Link href={href} className="group rounded-2xl bg-white p-5 ring-1 ring-slate-200 transition duration-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-eletrico">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aurora-50 text-eletrico">
@@ -107,9 +107,10 @@ export default async function DashboardPage() {
 
           <Link
             href="/dashboard/planner"
-            className="mt-7 inline-block rounded-xl bg-white px-5 py-3 text-sm font-semibold text-noite transition hover:bg-nevoa"
+            className="group mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-noite transition hover:bg-nevoa"
           >
-            Explorar workspace →
+            Abrir o Planner
+            <Icon name="arrowRight" size={16} className="transition group-hover:translate-x-0.5" />
           </Link>
         </div>
 
@@ -125,7 +126,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* RESUMO */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="stagger grid gap-4 sm:grid-cols-3">
         <StatCard
           href="/dashboard/tasks"
           icon="tasks"
@@ -152,7 +153,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* PRAZOS E AGENDA */}
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="stagger grid gap-5 lg:grid-cols-5">
         <section className="rounded-2xl bg-white ring-1 ring-slate-200 lg:col-span-3">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <h2 className="font-semibold">Próximos prazos</h2>
@@ -233,19 +234,19 @@ export default async function DashboardPage() {
       {/* MÓDULOS */}
       <div>
         <h2 className="mb-4 text-lg font-semibold">O teu workspace</h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {MODULES.map((module) => (
             <Link
               key={module.name}
               href={module.href}
-              className="group flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 transition hover:ring-eletrico"
+              className="group flex items-start gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 transition duration-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-eletrico"
             >
               <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${module.color}`}>
                 <Icon name={module.icon} size={20} />
               </span>
               <span className="min-w-0">
                 <span className="block font-display font-semibold">{module.name}</span>
-                <span className="block truncate text-xs text-slate-500">{module.description}</span>
+                <span className="mt-0.5 block text-xs leading-5 text-slate-500">{module.description}</span>
               </span>
             </Link>
           ))}

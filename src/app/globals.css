@@ -40,3 +40,106 @@ h2,
 h3 {
   font-family: var(--font-display);
 }
+
+/* =====================================================================
+ * Animações da plataforma
+ * Utilitários: animate-fade-up, animate-fade-in, animate-scale-in, animate-float,
+ * animate-slide-in-left. Atraso: [animation-delay:120ms]. Revelar ao fazer scroll: .reveal
+ * Tudo é desligado para quem pede menos movimento (prefers-reduced-motion).
+ * ===================================================================== */
+@theme {
+  --ease-aulora: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-up: aulora-fade-up 0.7s var(--ease-aulora) backwards;
+  --animate-fade-in: aulora-fade-in 0.5s ease-out backwards;
+  --animate-scale-in: aulora-scale-in 0.6s var(--ease-aulora) backwards;
+  --animate-float: aulora-float 6s ease-in-out infinite;
+  --animate-slide-in-left: aulora-slide-in-left 0.35s var(--ease-aulora) backwards;
+
+  @keyframes aulora-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes aulora-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes aulora-scale-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes aulora-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes aulora-slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+}
+
+/* Revelar ao entrar no ecrã (browsers com scroll-driven animations; nos outros aparece logo). */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: aulora-fade-up linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+
+/* Entrada em cascata dos filhos (grelhas de cartões, listas). */
+.stagger > * {
+  animation: aulora-fade-up 0.6s var(--ease-aulora) backwards;
+}
+.stagger > :nth-child(2) { animation-delay: 70ms; }
+.stagger > :nth-child(3) { animation-delay: 140ms; }
+.stagger > :nth-child(4) { animation-delay: 210ms; }
+.stagger > :nth-child(5) { animation-delay: 280ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 350ms; }
+
+/* Modais (<dialog>) abrem com um pequeno zoom. */
+dialog[open] {
+  animation: aulora-scale-in 0.28s var(--ease-aulora);
+}
+dialog[open]::backdrop {
+  animation: aulora-fade-in 0.28s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

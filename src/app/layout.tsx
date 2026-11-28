@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
+import { SITE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Interface e texto corrido
@@ -16,13 +17,33 @@ const sora = Sora({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "AULORA — Domina o teu tempo. Molda o teu futuro.",
+    default: SITE.title,
     template: "%s | AULORA",
   },
-  description:
-    "AULORA é a plataforma de produtividade e gestão académica para estudantes universitários: organiza estudos, tarefas, objetivos e desempenho num só lugar.",
-  applicationName: "AULORA",
+  description: SITE.description,
+  applicationName: SITE.name,
+  keywords: SITE.keywords,
+  category: "education",
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    locale: SITE.locale,
+    title: SITE.title,
+    description: SITE.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE.title,
+    description: SITE.description,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
+  formatDetection: { email: false, telephone: false, address: false },
 };
 
 export const viewport: Viewport = {
