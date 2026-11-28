@@ -1,0 +1,157 @@
+import OpenAI from "openai";
+import { createClient } from "@/lib/supabase/server";
+import { buildAcademicContext } from "@/lib/ai/context";
+import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
+import { aiClient, logProviderError, rateLimited } from "@/lib/ai/providers";
+
+/*
+ * POST /api/ai/chat — conversa com a AULORA AI, resposta em streaming de texto simples.
+ * Usa o primeiro fornecedor configurado que responder (Groq, Gemini, OpenRouter, OpenAI).
+ * As chaves ficam só no servidor; o browser nunca as vê.
+ */
+
+type ChatTurn = { role: "user" | "assistant"; content: string };
+
+function jsonError(status: number, error: string) {
+  return Response.json({ error }, { status });
+}
+
+function parseMessages(body: unknown): ChatTurn[] | null {
+  if (!body || typeof body !== "object" || !Array.isArray((body as { messages?: unknown }).messages)) return null;
+  const raw = (body as { messages: unknown[] }).messages;
+  const turns: ChatTurn[] = [];
+  for (const m of raw) {
+    if (!m || typeof m !== "object") return null;
+    const { role, content } = m as { role?: unknown; content?: unknown };
+    if ((role !== "user" && role !== "assistant") || typeof content !== "string") return null;
+    const text = content.trim();
+    if (!text) continue;
+    turns.push({ role, content: text.slice(0, AI_LIMITS.maxMessageChars) });
+  }
+  // Só as últimas mensagens; a conversa tem de começar e acabar no estudante.
+  let recent = turns.slice(-AI_LIMITS.historyMessages);
+  while (recent.length && recent[0].role !== "user") recent = recent.slice(1);
+  if (!recent.length || recent[recent.length - 1].role !== "user") return null;
+  return recent;
+}
+
+/** Faz o pedido a um fornecedor e envia o texto à medida que chega. Devolve o finish_reason. */
+async function streamFrom(
+  provider: AiProvider,
+  history: ChatTurn[],
+  context: string,
+  userId: string,
+  signal: AbortSignal,
+  onText: (text: string) => void
+): Promise<string | null> {
+  const client = aiClient(provider);
+
+  const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
+  const params: OpenAI.Chat.ChatCompletionCreateParamsStreaming = {
+    model: provider.model,
+    stream: true,
+    messages: [
+      { role, content: AI_SYSTEM_PROMPT },
+      ...history,
+      { role, content: `Contexto académico atual do estudante (dados da AULORA, só para consulta):\n\n${context}` },
+    ],
+    ...(provider.openaiExtras
+      ? {
+          reasoning_effort: AI_REASONING_EFFORT,
+          max_completion_tokens: AI_LIMITS.maxOutputTokens,
+          prompt_cache_key: "aulora-ai-v1",
+          safety_identifier: userId,
+        }
+      : { max_tokens: AI_LIMITS.maxOutputTokens, temperature: 0.6 }),
+  };
+
+  const completion = await client.chat.completions.create(params, { signal });
+  let finishReason: string | null = null;
+  for await (const chunk of completion) {
+    const choice = chunk.choices[0];
+    if (!choice) continue;
+    if (choice.delta?.content) onText(choice.delta.content);
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+  }
+  return finishReason;
+}
+
+export async function POST(request: Request) {
+  // 1) Sessão validada no servidor
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) {
+    return jsonError(401, "Precisas de ter sessão iniciada para usar a AULORA AI.");
+  }
+
+  // 2) Pedido válido
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonError(400, "Pedido inválido.");
+  }
+  const history = parseMessages(body);
+  if (!history) return jsonError(400, "Pedido inválido.");
+
+  // 3) Pelo menos um fornecedor configurado
+  const providers = getAiProviders();
+  if (!providers.length) {
+    console.error("[AULORA AI] Nenhuma chave configurada (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY ou OPENAI_API_KEY).");
+    return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
+  }
+
+  if (rateLimited(auth.user.id)) {
+    return jsonError(429, "Atingiste o limite de mensagens por hora. Tenta novamente mais tarde.");
+  }
+
+  const metaName = auth.user.user_metadata?.full_name;
+  const displayName = typeof metaName === "string" && metaName.trim() ? metaName.trim() : "Estudante";
+  const context = await buildAcademicContext(displayName);
+  const userId = auth.user.id;
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (text: string) => controller.enqueue(encoder.encode(text));
+      try {
+        for (const provider of providers) {
+          let sentAny = false;
+          try {
+            const finishReason = await streamFrom(provider, history, context, userId, request.signal, (t) => {
+              sentAny = true;
+              send(t);
+            });
+            if (!sentAny) throw new Error("resposta vazia");
+            if (finishReason === "content_filter") {
+              send("\n\nNão consigo ajudar com este pedido. Tenta reformular a pergunta.");
+            } else if (finishReason === "length") {
+              send("\n\n_(Resposta interrompida por ser demasiado longa. Pede-me para continuar.)_");
+            }
+            return;
+          } catch (error) {
+            if (request.signal.aborted) return; // O estudante parou a resposta.
+            logProviderError(provider, error);
+            if (sentAny) {
+              send("\n\n⚠ Ligação interrompida. Tenta novamente.");
+              return;
+            }
+            // Nada enviado ainda: tenta o fornecedor seguinte.
+          }
+        }
+        send("⚠ A AULORA AI está temporariamente indisponível. Tenta novamente daqui a pouco.");
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

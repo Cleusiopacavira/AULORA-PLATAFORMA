@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AULORA
 
-## Getting Started
+**Own your time. Shape your future.**
+Plataforma de produtividade e gestão académica para estudantes universitários.
 
-First, run the development server:
+- Frontend: Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4
+- Backend/Auth: Supabase (Auth + `@supabase/ssr`, PostgreSQL)
+- Emails: Resend (via SMTP personalizado do Supabase)
+- Deploy: Vercel
+
+## Começar
 
 ```bash
+npm install
+cp .env.example .env.local   # preencher com URL e publishable key do Supabase
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Scripts: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> `next/font/google` precisa de acesso à internet durante o build (na Vercel já tem).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Estrutura
 
-## Learn More
+```
+src/
+  proxy.ts                      protege /dashboard/** e encaminha visitantes
+  app/
+    login, register, verify-email, forgot-password, reset-password
+    auth/callback/route.ts      code (PKCE) e token_hash (links de email)
+    dashboard/                  layout protegido no servidor + visão geral, perfil e módulos
+  components/auth, dashboard    UI partilhada
+  lib/supabase/                 clientes browser/server e getCurrentUser()
+  lib/auth/                     validação, tradução de erros, sanitizeNext (+ testes)
+supabase-config/
+  README-CONFIGURACAO.md        passo a passo Supabase, Resend e DNS
+  email-templates/*.html        templates da AULORA para colar no Supabase
+  sql/                          inspeção (só leitura) e proposta de esquema (NÃO executada)
+RELATORIO.md                    relatório das fases 2 a 5
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Segurança — regras do projeto
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Não alterar a base de dados sem autorização explícita; propostas ficam em `supabase-config/sql/`.
+- Nunca colocar `SUPABASE_SERVICE_ROLE_KEY` nem credenciais SMTP no repositório ou em variáveis `NEXT_PUBLIC_*`.
+- RLS ativo em todas as tabelas; o `proxy.ts` só encaminha, a autorização real é feita no servidor
+  (`getCurrentUser()` usa `getUser()`) e na base de dados (RLS).
