@@ -48,3 +48,15 @@ test("rótulos de prazo", () => {
   assert.equal(dueLabel("2026-11-28T13:00:00Z", "2026-11-28").text, "Hoje, 14:00");
   assert.equal(dueLabel("2026-11-29T22:59:00Z", "2026-11-28").text, "Amanhã"); // 23:59 = sem hora
 });
+
+test("requiredGrade: nota necessária para chegar à positiva", async () => {
+  const { requiredGrade, subjectAverage: avg } = await import("./grades.ts");
+  const t1 = a(30, 9); // 9/20, peso 30
+  const x = requiredGrade([t1], 40, 10)!;
+  assert.equal(x, 10.75);
+  // Confirmação: com 10,75 no teste de peso 40, a média fica exatamente 10.
+  assert.equal(avg([t1, a(40, x)]), 10);
+  assert.equal(requiredGrade([], 40, 10), 10); // sem notas: basta 10
+  assert.ok(requiredGrade([a(50, 20)], 50, 10)! <= 0); // já garantido
+  assert.ok(requiredGrade([a(70, 2)], 30, 10)! > 20); // impossível só com esta avaliação
+});

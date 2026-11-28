@@ -56,6 +56,7 @@ export function AiChat({
 
   useEffect(() => {
     // Durante a resposta, scroll instantâneo (o suave, repetido a cada frame, engasga o browser).
+    if (turns.length === 0) return; // chat vazio: não mexe no scroll da página
     endRef.current?.scrollIntoView({ behavior: streaming ? "auto" : "smooth", block: "end" });
   }, [turns, streaming]);
 
@@ -262,9 +263,9 @@ export function AiChat({
   );
 
   return (
-    <div className="-mx-5 -my-5 flex min-h-[calc(100dvh-8.5rem)] md:-mx-10 md:-my-10 md:min-h-[calc(100dvh-5.5rem)]">
+    <div className="-mx-5 -mt-5 -mb-[calc(6rem+env(safe-area-inset-bottom))] flex min-h-[calc(100dvh-4rem)] pb-[calc(4rem+env(safe-area-inset-bottom))] md:-m-10 md:min-h-[calc(100dvh-4.5rem)] md:pb-0">
       {/* Histórico — coluna fixa em ecrãs grandes */}
-      <aside className="sticky top-0 hidden h-[calc(100dvh-5.5rem)] w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="sticky top-[4.5rem] hidden h-[calc(100dvh-4.5rem)] w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {panel}
       </aside>
 
@@ -298,7 +299,7 @@ export function AiChat({
             </span>
             <div className="min-w-0">
               <h1 className="truncate text-base font-semibold leading-tight">
-                {conversations.find((c) => c.id === conversationId)?.title ?? "AULORA AI"}
+                {conversations.find((c) => c.id === conversationId)?.title ?? "Nova conversa"}
               </h1>
               <p className="truncate text-xs text-slate-500">Conhece as tuas disciplinas, notas, tarefas e agenda</p>
             </div>
@@ -396,7 +397,7 @@ export function AiChat({
         </div>
 
         {/* Caixa de texto */}
-        <div className="sticky bottom-0 border-t border-slate-200 bg-nevoa/90 px-5 pb-5 pt-3 backdrop-blur md:px-8">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] border-t border-slate-200 bg-nevoa/90 px-5 pb-4 pt-3 backdrop-blur md:bottom-0 md:px-8 md:pb-5">
           <form onSubmit={onSubmit} className="mx-auto max-w-3xl">
             {error && (
               <p role="alert" className="mb-2 flex items-center gap-2 rounded-xl bg-red-50 px-3.5 py-2 text-sm text-red-700">

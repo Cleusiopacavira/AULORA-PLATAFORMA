@@ -3,17 +3,24 @@ import type { IconName } from "@/components/ui/Icon";
 export type NavItem = {
   href: string;
   label: string;
+  /** Nome curto para a barra de separadores do telemóvel. */
+  short: string;
   icon: IconName;
+  group: "Workspace" | "Assistente" | "Conta";
+  /** Aparece na barra de separadores do telemóvel. */
+  mobile: boolean;
 };
 
 export const DASHBOARD_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Visão geral", icon: "dashboard" },
-  { href: "/dashboard/planner", label: "Planner", icon: "calendar" },
-  { href: "/dashboard/tasks", label: "Tarefas", icon: "tasks" },
-  { href: "/dashboard/grades", label: "Notas", icon: "chart" },
-  { href: "/dashboard/ai", label: "AULORA AI", icon: "sparkles" },
-  { href: "/dashboard/profile", label: "Perfil", icon: "user" },
+  { href: "/dashboard", label: "Visão geral", short: "Início", icon: "dashboard", group: "Workspace", mobile: true },
+  { href: "/dashboard/planner", label: "Planner", short: "Planner", icon: "calendar", group: "Workspace", mobile: true },
+  { href: "/dashboard/tasks", label: "Tarefas", short: "Tarefas", icon: "tasks", group: "Workspace", mobile: true },
+  { href: "/dashboard/grades", label: "Notas", short: "Notas", icon: "chart", group: "Workspace", mobile: true },
+  { href: "/dashboard/ai", label: "AULORA AI", short: "AI", icon: "sparkles", group: "Assistente", mobile: true },
+  { href: "/dashboard/profile", label: "Perfil", short: "Perfil", icon: "user", group: "Conta", mobile: false },
 ];
+
+export const NAV_GROUPS = ["Workspace", "Assistente", "Conta"] as const;
 
 export function isActive(pathname: string, href: string) {
   return href === "/dashboard"

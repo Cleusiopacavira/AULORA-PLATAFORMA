@@ -30,3 +30,27 @@ export function overallAverage(averages: (number | null)[]): number | null {
 export function formatGrade(value: number | null, digits = 1): string {
   return value === null ? "—" : value.toLocaleString("pt-PT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
+
+/**
+ * Nota necessária numa avaliação ainda sem nota para a média da disciplina chegar a `target`,
+ * com as mesmas regras de subjectAverage (média ponderada só das avaliações com nota).
+ * Devolve null se não houver nada a calcular; o valor pode ser ≤ 0 (já garantido) ou > scale (impossível).
+ */
+export function requiredGrade(
+  assessments: Assessment[],
+  newWeight: number,
+  target: number,
+  scale = 20
+): number | null {
+  const w2 = newWeight > 0 ? newWeight : 1;
+  let total = 0;
+  let weights = 0;
+  for (const a of assessments) {
+    if (!a.grade) continue;
+    const w = a.weight > 0 ? a.weight : 1;
+    total += normalize(a.grade.score, a.grade.max_score, scale) * w;
+    weights += w;
+  }
+  if (weights === 0) return target; // sem notas ainda: basta tirar a nota-objetivo
+  return (target * (weights + w2) - total) / w2;
+}

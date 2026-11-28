@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { buildAcademicContext } from "@/lib/ai/context";
 import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
 import { aiClient, logProviderError, rateLimited } from "@/lib/ai/providers";
+import { createThinkFilter } from "@/lib/ai/think-filter";
 import { ensureConversation, saveMessage } from "@/lib/ai/history";
 
 /*
@@ -63,17 +64,24 @@ async function streamFrom(
           prompt_cache_key: "aulora-ai-v1",
           safety_identifier: userId,
         }
-      : { max_tokens: AI_LIMITS.maxOutputTokens, temperature: 0.6 }),
+      : { max_tokens: AI_LIMITS.maxOutputTokens, temperature: 0.6, ...provider.extra }),
   };
 
   const completion = await client.chat.completions.create(params, { signal });
+  // Nunca mostra ao estudante o raciocínio interno que algum modelo envie dentro de <think>.
+  const think = createThinkFilter();
   let finishReason: string | null = null;
   for await (const chunk of completion) {
     const choice = chunk.choices[0];
     if (!choice) continue;
-    if (choice.delta?.content) onText(choice.delta.content);
+    if (choice.delta?.content) {
+      const visible = think.push(choice.delta.content);
+      if (visible) onText(visible);
+    }
     if (choice.finish_reason) finishReason = choice.finish_reason;
   }
+  const rest = think.flush();
+  if (rest) onText(rest);
   return finishReason;
 }
 
