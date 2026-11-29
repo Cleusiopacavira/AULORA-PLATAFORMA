@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { buildAcademicContext } from "@/lib/ai/context";
 import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
-import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
 import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
@@ -54,11 +54,11 @@ async function streamFrom(
   const params: OpenAI.Chat.ChatCompletionCreateParamsStreaming = {
     model: provider.model,
     stream: true,
-    messages: [
+    messages: adaptMessages(provider, [
       { role, content: AI_SYSTEM_PROMPT },
       ...history,
       { role, content: `Contexto académico atual do estudante (dados da AULORA, só para consulta):\n\n${context}` },
-    ],
+    ]),
     ...(provider.openaiExtras
       ? {
           reasoning_effort: AI_REASONING_EFFORT,

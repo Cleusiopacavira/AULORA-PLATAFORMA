@@ -78,6 +78,32 @@ export function getAiProviders(): AiProvider[] {
   return candidates.filter((p): p is AiProvider => Boolean(p.apiKey));
 }
 
+/**
+ * Modelos com visão (Kamba: fotos do quadro/caderno). Testados em nov/2026:
+ *   1. Gemini · gemini-3.5-flash-lite — lê bem e rápido (~3,5 s)
+ *   2. OpenRouter · nvidia/nemotron-3.5-super-vl:free (~3,5 s)
+ *   3. OpenRouter · google/gemma-4-31b-it:free (muitas vezes com limite)
+ *   4. OpenAI (pago) — último recurso
+ * Os modelos do Groq não aceitam imagens.
+ */
+export function getVisionProviders(): AiProvider[] {
+  const orKey = env("OPENROUTER_API_KEY");
+  const candidates: (Omit<AiProvider, "apiKey"> & { apiKey?: string })[] = [
+    {
+      id: "gemini",
+      label: "Google Gemini",
+      apiKey: env("GEMINI_API_KEY"),
+      baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      model: env("GEMINI_VISION_MODEL") ?? "gemini-3.5-flash-lite",
+      openaiExtras: false,
+    },
+    { id: "openrouter", label: "OpenRouter", apiKey: orKey, baseURL: "https://openrouter.ai/api/v1", model: env("OPENROUTER_VISION_MODEL") ?? "nvidia/nemotron-3.5-super-vl:free", openaiExtras: false },
+    { id: "openrouter", label: "OpenRouter", apiKey: orKey, baseURL: "https://openrouter.ai/api/v1", model: "google/gemma-4-31b-it:free", openaiExtras: false },
+    { id: "openai", label: "OpenAI", apiKey: env("OPENAI_API_KEY"), model: env("OPENAI_MODEL") ?? "gpt-5.4-mini", openaiExtras: true },
+  ];
+  return candidates.filter((p): p is AiProvider => Boolean(p.apiKey));
+}
+
 /** Esforço de raciocínio (só OpenAI). "low" = respostas rápidas e baratas. */
 export const AI_REASONING_EFFORT = "low" as const;
 

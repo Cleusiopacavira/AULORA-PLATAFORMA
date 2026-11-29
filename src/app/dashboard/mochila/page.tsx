@@ -25,7 +25,7 @@ export default async function MochilaPage() {
   const [list, subjects] = await Promise.all([
     supabase
       .from("materials")
-      .select("id, name, subject_id, mime_type, size_bytes, notes, created_at, storage_path")
+      .select("*") // inclui storage_backend (SQL 11) quando existir
       .eq("uploaded", true)
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -34,8 +34,11 @@ export default async function MochilaPage() {
 
   const rows = list.data ?? [];
   // Miniaturas das imagens (links temporários de 1 hora).
-  const imagePaths = rows.filter((m) => kindOfMime(m.mime_type) === "image" && !/hei[cf]$/.test(m.mime_type)).slice(0, 60).map((m) => m.storage_path as string);
-  const thumbs = await signedUrls(imagePaths);
+  const images = rows
+    .filter((m) => kindOfMime(m.mime_type) === "image" && !/hei[cf]$/.test(m.mime_type))
+    .slice(0, 60)
+    .map((m) => ({ backend: (m.storage_backend === "s3" ? "s3" : "supabase") as "s3" | "supabase", path: m.storage_path as string }));
+  const thumbs = await signedUrls(images);
 
   const materials: Material[] = rows.map((m) => ({
     id: m.id,

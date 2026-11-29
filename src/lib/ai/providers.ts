@@ -7,6 +7,26 @@ export function aiClient(provider: AiProvider): OpenAI {
   return new OpenAI({ apiKey: provider.apiKey, baseURL: provider.baseURL, maxRetries: 0, timeout: 60_000 });
 }
 
+/**
+ * A API compatível com OpenAI do Gemini só aproveita UMA mensagem de sistema: com duas, a primeira
+ * (as instruções) é ignorada. Para o Gemini, junta todas as mensagens de sistema numa só, no início.
+ * Os outros fornecedores recebem as mensagens como estão.
+ */
+export function adaptMessages(
+  provider: AiProvider,
+  messages: OpenAI.Chat.ChatCompletionMessageParam[]
+): OpenAI.Chat.ChatCompletionMessageParam[] {
+  if (provider.id !== "gemini") return messages;
+  const isSystem = (m: OpenAI.Chat.ChatCompletionMessageParam) => m.role === "system" || m.role === "developer";
+  const system = messages.filter(isSystem);
+  if (system.length <= 1) return messages;
+  const merged: OpenAI.Chat.ChatCompletionSystemMessageParam = {
+    role: "system",
+    content: system.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n\n---\n\n"),
+  };
+  return [merged, ...messages.filter((m) => !isSystem(m))];
+}
+
 export function logProviderError(provider: AiProvider, error: unknown) {
   const tag = `[AULORA AI] ${provider.label} (${provider.model})`;
   if (error instanceof OpenAI.APIError) {

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { AI_REASONING_EFFORT, getAiProviders } from "@/lib/ai/config";
-import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
 import { PLAN_LIMITS, parsePlanJson, sanitizePlanItems, type PlanItem } from "@/lib/ai/plan";
 import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
 import { isSuspended } from "@/lib/admin/student";
@@ -79,11 +79,11 @@ export async function POST(request: Request) {
       const params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
         model: provider.model,
         response_format: { type: "json_object" },
-        messages: [
+        messages: adaptMessages(provider, [
           { role, content: EXTRACT_PROMPT },
           { role, content: context },
           { role: "user", content: `Plano de estudo:\n"""\n${plan}\n"""` },
-        ],
+        ]),
         ...(provider.openaiExtras
           ? { reasoning_effort: AI_REASONING_EFFORT, max_completion_tokens: 6000, safety_identifier: auth.user.id }
           : { max_tokens: 6000, temperature: 0 }),

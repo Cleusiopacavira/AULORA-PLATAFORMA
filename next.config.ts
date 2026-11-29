@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { readS3Config } from "./src/lib/mochila/s3-config";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -18,14 +19,17 @@ function supabaseOrigin(): string {
  * enquanto não houver nonces (exige páginas 100% dinâmicas); nos estilos, pelo KaTeX/Tailwind.
  */
 const sb = supabaseOrigin();
+/** Armazenamento da Mochila (Backblaze B2, Cloudflare R2…): envio direto e miniaturas, por links assinados. */
+const s3 = readS3Config(process.env);
+const s3Origin = s3 ? `https://${s3.host}` : "";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  // Supabase: miniaturas das imagens da Mochila (links temporários).
-  `img-src 'self' data: blob:${sb ? ` ${sb}` : ""}`,
+  // Supabase/armazenamento externo: miniaturas das imagens da Mochila (links temporários).
+  `img-src 'self' data: blob:${sb ? ` ${sb}` : ""}${s3Origin ? ` ${s3Origin}` : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${sb ? ` ${sb} ${sb.replace(/^https:/, "wss:")}` : ""}${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${sb ? ` ${sb} ${sb.replace(/^https:/, "wss:")}` : ""}${s3Origin ? ` ${s3Origin}` : ""}${isDev ? " ws: wss:" : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

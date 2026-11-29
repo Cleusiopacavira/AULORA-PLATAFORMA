@@ -55,6 +55,8 @@ h3 {
   --animate-scale-in: aulora-scale-in 0.6s var(--ease-aulora) backwards;
   --animate-float: aulora-float 6s ease-in-out infinite;
   --animate-slide-in-left: aulora-slide-in-left 0.35s var(--ease-aulora) backwards;
+  --animate-kamba-scan: kamba-scan 1.8s ease-in-out infinite;
+  --animate-marquee: aulora-marquee 40s linear infinite;
 
   @keyframes aulora-fade-up {
     from {
@@ -99,6 +101,24 @@ h3 {
     }
     to {
       transform: none;
+    }
+  }
+  /* Faixa a deslizar sem fim (landing). */
+  @keyframes aulora-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  /* Kamba: faixa de luz a "ler" a foto. */
+  @keyframes kamba-scan {
+    0% {
+      top: -4rem;
+    }
+    100% {
+      top: 100%;
     }
   }
 }

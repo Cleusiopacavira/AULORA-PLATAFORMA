@@ -156,6 +156,13 @@ export default async function DashboardPage() {
             Pedir um plano de estudo
           </Link>
           <Link
+            href="/dashboard/kamba"
+            className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white ring-1 ring-inset ring-white/20 transition hover:bg-white/10"
+          >
+            <Icon name="camera" size={16} />
+            Foto ao quadro
+          </Link>
+          <Link
             href="/dashboard/tasks"
             className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white ring-1 ring-inset ring-white/20 transition hover:bg-white/10"
           >

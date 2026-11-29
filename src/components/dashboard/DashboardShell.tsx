@@ -102,6 +102,9 @@ export function DashboardShell({
                         {item.href === "/dashboard/ai" && (
                           <span className="rounded-md bg-noite px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white">AI</span>
                         )}
+                        {item.href === "/dashboard/kamba" && (
+                          <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-eletrico ring-1 ring-inset ring-eletrico/30">Novo</span>
+                        )}
                       </Link>
                     </li>
                   );

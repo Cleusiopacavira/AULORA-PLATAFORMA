@@ -14,9 +14,9 @@ export const SITE_URL = resolveSiteUrl();
 
 export const SITE = {
   name: "AULORA",
-  title: "AULORA — Organiza o teu semestre: planner, tarefas, notas e IA",
+  title: "AULORA — Tira foto ao quadro e percebe tudo | Estudo com IA",
   description:
-    "A plataforma académica para estudantes universitários em Angola: organiza aulas, prazos, tarefas e notas num só lugar, com a AULORA AI a criar planos de estudo à tua medida. Gratuito.",
+    "A plataforma de estudo dos universitários em Angola: o Kamba explica a matéria a partir de uma foto do quadro, cria exercícios e cartões de revisão, e organiza aulas, testes e prazos com lembretes. Gratuito.",
   keywords: [
     "AULORA",
     "plataforma académica",
@@ -24,7 +24,9 @@ export const SITE = {
     "Angola",
     "planner de estudo",
     "gestão de tarefas",
-    "média de notas",
+    "explicação com IA",
+    "foto do quadro",
+    "flashcards",
     "plano de estudo",
     "assistente de estudo com IA",
     "organização académica",

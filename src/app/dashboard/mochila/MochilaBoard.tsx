@@ -62,7 +62,7 @@ export function MochilaBoard({ materials, subjects, available, preview }: { mate
     const prep = await prepareUpload({ name, size: file.size, subjectId: uploadSubject || (filter !== "all" && filter !== "none" ? filter : null) });
     if (!prep.ok) return setItem({ status: "error", error: prep.error });
     try {
-      await uploadToStorage(prep.path, file, prep.mime);
+      await uploadToStorage(prep, file);
     } catch (e) {
       await cancelUpload(prep.id);
       return setItem({ status: "error", error: (e as Error).message });
