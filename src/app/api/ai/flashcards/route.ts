@@ -61,6 +61,8 @@ export async function POST(request: Request) {
   const providers = getAiProviders();
   if (!providers.length) return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
   const settings = await getAppSettings();
+  if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
+  if (!settings.modules.review) return jsonError(503, "A Revisão está temporariamente desligada.");
   if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de pedidos à AULORA AI por hora. Tenta novamente mais tarde.");

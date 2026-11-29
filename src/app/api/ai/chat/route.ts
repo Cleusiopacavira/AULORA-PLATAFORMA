@@ -116,6 +116,7 @@ export async function POST(request: Request) {
   // Limite por hora definido no painel de admin (0 = AI desligada).
   const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
+  if (!settings.modules.ai) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de mensagens por hora. Tenta novamente mais tarde.");

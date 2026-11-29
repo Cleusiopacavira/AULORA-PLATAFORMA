@@ -45,6 +45,7 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
   const [message, setMessage] = useState(initial.maintenance.message);
   const [registrations, setRegistrations] = useState(initial.registrationsOpen);
   const [aiLimit, setAiLimit] = useState(String(initial.aiMessagesPerHour));
+  const [modules, setModules] = useState(initial.modules);
   const [saved, setSaved] = useState(false);
   const save = useAction();
 
@@ -52,13 +53,14 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
     maintenance !== initial.maintenance.enabled ||
     message !== initial.maintenance.message ||
     registrations !== initial.registrationsOpen ||
-    Number(aiLimit) !== initial.aiMessagesPerHour;
+    Number(aiLimit) !== initial.aiMessagesPerHour ||
+    (Object.keys(modules) as (keyof typeof modules)[]).some((k) => modules[k] !== initial.modules[k]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setSaved(false);
     save.run(
-      () => saveSettings({ maintenanceEnabled: maintenance, maintenanceMessage: message, registrationsOpen: registrations, aiMessagesPerHour: Number(aiLimit) }),
+      () => saveSettings({ maintenanceEnabled: maintenance, maintenanceMessage: message, registrationsOpen: registrations, aiMessagesPerHour: Number(aiLimit), modules }),
       () => setSaved(true)
     );
   }
@@ -75,7 +77,7 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
         <Row
           icon="alert"
           title="Modo de manutenção"
-          description="Os estudantes veem uma página de manutenção em vez do painel. Os admins continuam a entrar normalmente."
+          description="Os estudantes veem uma página de manutenção em vez do painel e a AI fica parada. Tu e os outros admins continuam a entrar normalmente (com uma faixa amarela de aviso), para poderem trabalhar."
           control={<Toggle id="maintenance" checked={maintenance} onChange={setMaintenance} disabled={!canEdit} />}
         >
           <label htmlFor="maintenance-message" className="mb-1.5 block text-sm font-medium">
@@ -89,6 +91,9 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
             disabled={!canEdit}
             placeholder="Ex.: Estamos a melhorar a AULORA. Voltamos hoje às 23h."
           />
+          <a href="/manutencao" target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-eletrico hover:underline">
+            Ver o ecrã que os estudantes veem <Icon name="arrowRight" size={14} />
+          </a>
         </Row>
 
         <Row
@@ -126,10 +131,45 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
             </div>
           }
         />
+
+        <Row
+          icon="dashboard"
+          title="Módulos"
+          description="Um módulo desligado desaparece do menu dos estudantes e deixa de aceitar pedidos (útil se um fornecedor de AI falhar ou o espaço acabar). Os dados não se perdem."
+          control={null}
+        >
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ["kamba", "Kamba", "Foto do quadro → explicação"],
+                ["review", "Revisão", "Cartões, estudo e quiz"],
+                ["mochila", "Mochila", "Envio de ficheiros"],
+                ["ai", "AULORA AI", "Chat e planos de estudo"],
+              ] as const
+            ).map(([key, label, hint]) => (
+              <li key={key} className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 ring-1 ring-inset ring-slate-200">
+                <label htmlFor={`module-${key}`} className="min-w-0">
+                  <span className="block text-sm font-medium">{label}</span>
+                  <span className="block text-xs text-slate-500">{modules[key] ? hint : "Desligado"}</span>
+                </label>
+                <Toggle id={`module-${key}`} checked={modules[key]} onChange={(v) => setModules((m) => ({ ...m, [key]: v }))} disabled={!canEdit} />
+              </li>
+            ))}
+          </ul>
+        </Row>
       </div>
 
       {canEdit && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div
+          className={`flex flex-wrap items-center justify-end gap-3 ${
+            dirty ? "sticky bottom-4 z-20 rounded-2xl bg-noite px-4 py-3 shadow-xl ring-1 ring-white/10" : ""
+          }`}
+        >
+          {dirty && (
+            <span className="mr-auto inline-flex items-center gap-2 text-sm font-medium text-white">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" /> Tens alterações por guardar — só têm efeito depois de guardares.
+            </span>
+          )}
           <FormError>{save.error}</FormError>
           {saved && !dirty && (
             <span role="status" className="inline-flex items-center gap-1.5 text-sm text-emerald-700">

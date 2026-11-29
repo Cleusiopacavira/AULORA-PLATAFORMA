@@ -209,6 +209,8 @@ export type SettingsInput = {
   maintenanceMessage: string;
   registrationsOpen: boolean;
   aiMessagesPerHour: number;
+  /** Módulos ligados (Kamba, Revisão, Mochila, AI). */
+  modules?: Record<"kamba" | "review" | "mochila" | "ai", boolean>;
 };
 
 export async function saveSettings(input: SettingsInput): Promise<ActionResult> {
@@ -221,6 +223,9 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
     ["maintenance", { enabled: Boolean(input.maintenanceEnabled), message: (input.maintenanceMessage ?? "").slice(0, 500) }],
     ["registrations_open", Boolean(input.registrationsOpen)],
     ["ai_messages_per_hour", limit],
+    ...(input.modules
+      ? ([["modules", { kamba: !!input.modules.kamba, review: !!input.modules.review, mochila: !!input.modules.mochila, ai: !!input.modules.ai }]] as [string, unknown][])
+      : []),
   ];
   for (const [key, value] of updates) {
     const { error } = await supabase.rpc("admin_set_setting", { p_key: key, p_value: value });
@@ -228,4 +233,40 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
   }
   refresh();
   return { ok: true };
+}
+
+/* ---------- Módulos: moderação do Kamba e notificação para todos ---------- */
+
+/** Desliga o link público de uma explicação do Kamba (fica na auditoria com o motivo). */
+export async function unshareKamba(noteId: string, reason: string): Promise<ActionResult> {
+  const blocked = await guard();
+  if (blocked) return blocked;
+  if (!UUID_RE.test(noteId)) return { ok: false, error: "Pedido inválido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_unshare_kamba", { p_id: noteId, p_reason: (reason ?? "").slice(0, 300) });
+  if (error) return { ok: false, error: /not_found/.test(error.message ?? "") ? "Este link já estava desligado." : message(error) };
+  refresh();
+  return { ok: true };
+}
+
+const BROADCAST_LINKS = ["/dashboard", "/dashboard/kamba", "/dashboard/review", "/dashboard/planner", "/dashboard/tasks", "/dashboard/mochila", "/dashboard/ai", "/dashboard/notifications"];
+
+/** Notificação para todos os estudantes (sino + push). Só super admin; máx. 1 a cada 10 min. */
+export async function broadcastPush(input: { title: string; body: string; url: string }): Promise<ActionResult & { recipients?: number }> {
+  const blocked = await guard();
+  if (blocked) return blocked;
+  const title = (input.title ?? "").trim().slice(0, 120);
+  const body = (input.body ?? "").trim().slice(0, 300);
+  if (title.length < 3) return { ok: false, error: "Escreve um título com pelo menos 3 caracteres." };
+  const url = BROADCAST_LINKS.includes(input.url) ? input.url : "/dashboard";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_broadcast_push", { p_title: title, p_body: body, p_url: url });
+  if (error) {
+    const m = error.message ?? "";
+    if (/too_soon/.test(m)) return { ok: false, error: "Já foi enviada uma notificação há menos de 10 minutos. Espera um pouco." };
+    if (/notifications_missing/.test(m)) return { ok: false, error: "As notificações ainda não estão ativas (falta o SQL 07)." };
+    return { ok: false, error: message(error) };
+  }
+  refresh();
+  return { ok: true, recipients: Number(data) || 0 };
 }

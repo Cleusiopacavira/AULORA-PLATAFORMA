@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/admin/access";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { getTicketCounts } from "@/lib/admin/queries";
+import { getAppSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: { default: "Administração", template: "%s · Admin | AULORA" },
@@ -20,7 +21,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 async function AdminFrame({ children }: { children: ReactNode }) {
   const access = await requireAdmin(); // quem não é admin recebe 404
   if (access.status === "setup") return <AdminSetup />;
-  const counts = access.preview ? { data: { open: 1 } } : await getTicketCounts();
+  const [counts, settings] = await Promise.all([access.preview ? { data: { open: 1 } } : getTicketCounts(), getAppSettings()]);
   return (
     <AdminShell
       role={access.role}
@@ -28,6 +29,7 @@ async function AdminFrame({ children }: { children: ReactNode }) {
       email={access.email}
       displayName={access.displayName}
       openTickets={counts.data?.open ?? 0}
+      maintenanceActive={settings.maintenance.enabled}
     >
       {children}
     </AdminShell>

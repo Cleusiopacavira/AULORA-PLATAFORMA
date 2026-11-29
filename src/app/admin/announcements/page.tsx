@@ -4,6 +4,7 @@ import { listAnnouncements } from "@/lib/admin/queries";
 import { demoAnnouncements } from "@/lib/admin/demo";
 import { ErrorState } from "@/components/admin/ui";
 import { AnnouncementsBoard } from "./AnnouncementsBoard";
+import { BroadcastForm } from "./BroadcastForm";
 
 export const metadata = { title: "Anúncios" };
 
@@ -21,6 +22,7 @@ export default async function AdminAnnouncementsPage() {
       ) : (
         <AnnouncementsBoard announcements={result.data ?? []} nowIso={now.toISOString()} />
       )}
+      <BroadcastForm canSend={access.role === "super_admin" && !access.preview} />
     </>
   );
 }

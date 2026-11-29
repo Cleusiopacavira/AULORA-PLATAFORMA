@@ -1,6 +1,6 @@
 export type AppNotification = {
   id: string;
-  kind: "event" | "assessment" | "task" | "test" | "review";
+  kind: "event" | "assessment" | "task" | "test" | "review" | "announcement";
   title: string;
   body: string;
   url: string;
@@ -60,4 +60,5 @@ export const KIND_META: Record<AppNotification["kind"], { label: string; icon: "
   task: { label: "Tarefa", icon: "tasks" },
   test: { label: "Teste", icon: "bell" },
   review: { label: "Revisão", icon: "cards" },
+  announcement: { label: "AULORA", icon: "bell" },
 };

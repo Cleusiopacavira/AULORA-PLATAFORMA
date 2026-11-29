@@ -8,6 +8,8 @@ import { Card, ErrorState, UserBadges, formatDateTime, initials, number, percent
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { UserActions } from "./UserActions";
 import { NotesPanel } from "./NotesPanel";
+import { getUserModules } from "@/lib/admin/modules";
+import { formatBytes } from "@/lib/mochila/files";
 
 export const metadata = { title: "Utilizador" };
 
@@ -18,9 +20,14 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
   await connection();
   const now = new Date();
 
-  const [result, notesRes] = access.preview
-    ? [{ data: demoUserDetail(now, id), error: null }, { data: demoNotes(now), error: null }]
-    : await Promise.all([getUserDetail(id), listNotes(id)]);
+  const [result, notesRes, modulesRes] = access.preview
+    ? [
+        { data: demoUserDetail(now, id), error: null },
+        { data: demoNotes(now), error: null },
+        { data: { kamba_notes: 12, kamba_shared: 2, review_cards: 140, review_7d: 96, mochila_files: 8, mochila_bytes: 24_000_000, push_devices: 1 }, error: null },
+      ]
+    : await Promise.all([getUserDetail(id), listNotes(id), getUserModules(id)]);
+  const mods = modulesRes.data;
   if (result.error) return <ErrorState message="Não foi possível carregar este utilizador." />;
   const u = result.data;
   if (!u) notFound();
@@ -98,6 +105,28 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
               ))}
             </div>
           </Card>
+
+          {mods && (
+            <Card title="Módulos">
+              <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 lg:grid-cols-5">
+                {(
+                  [
+                    { icon: "camera", label: "Fotos no Kamba", value: number(mods.kamba_notes), detail: mods.kamba_shared ? `${mods.kamba_shared} partilhadas` : undefined },
+                    { icon: "cards", label: "Cartões", value: number(mods.review_cards), detail: `${number(mods.review_7d)} revisões em 7 dias` },
+                    { icon: "folder", label: "Mochila", value: formatBytes(mods.mochila_bytes), detail: `${number(mods.mochila_files)} ficheiros` },
+                    { icon: "bell", label: "Dispositivos", value: number(mods.push_devices), detail: mods.push_devices ? "com notificações" : "sem notificações" },
+                  ] as const
+                ).map((a) => (
+                  <div key={a.label} className="rounded-xl bg-nevoa p-3">
+                    <Icon name={a.icon} size={16} className="text-eletrico" />
+                    <p className="mt-2 font-display text-xl font-semibold tabular-nums">{a.value}</p>
+                    <p className="text-xs text-slate-600">{a.label}</p>
+                    {a.detail && <p className="text-[11px] text-slate-400">{a.detail}</p>}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className="space-y-5">

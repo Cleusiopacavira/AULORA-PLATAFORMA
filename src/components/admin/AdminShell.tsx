@@ -10,6 +10,7 @@ import { ROLE_LABEL, type AdminRole } from "@/lib/admin/types";
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin", label: "Visão geral", icon: "dashboard" },
   { href: "/admin/users", label: "Utilizadores", icon: "user" },
+  { href: "/admin/modules", label: "Módulos", icon: "sparkles" },
   { href: "/admin/support", label: "Suporte", icon: "message" },
   { href: "/admin/announcements", label: "Anúncios", icon: "bell" },
   { href: "/admin/audit", label: "Auditoria", icon: "shield" },
@@ -25,8 +26,11 @@ export function AdminShell({
   email,
   displayName,
   openTickets = 0,
+  maintenanceActive = false,
   children,
 }: {
+  /** Modo de manutenção ligado nas Definições. */
+  maintenanceActive?: boolean;
   /** Pedidos de suporte por responder (mostra um contador). */
   openTickets?: number;
   role: AdminRole;
@@ -88,6 +92,18 @@ export function AdminShell({
       </aside>
 
       <section className="min-w-0 flex-1">
+        {maintenanceActive && (
+          <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-400 px-5 py-2 text-center text-xs text-amber-950">
+            <span className="font-semibold">Modo de manutenção ativo</span>
+            <span>· os estudantes estão a ver o ecrã de manutenção; tu entras porque és administrador.</span>
+            <a href="/manutencao" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+              Ver como estudante
+            </a>
+            <Link href="/admin/settings" className="font-semibold underline underline-offset-2">
+              Desligar
+            </Link>
+          </div>
+        )}
         {preview && (
           <div role="status" className="bg-amber-400 px-5 py-2 text-center text-xs font-semibold text-amber-950">
             Pré-visualização com dados de exemplo · nada é gravado. Entra com uma conta de admin para ver os dados reais.

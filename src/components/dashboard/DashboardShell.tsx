@@ -20,6 +20,10 @@ type DashboardShellProps = {
   /** Mostra o link para o painel de administração. */
   isAdmin?: boolean;
   announcements?: { id: string; title: string; body: string; level: "info" | "warning" | "success" }[];
+  /** Manutenção ligada (só chega aqui um admin: os estudantes veem o ecrã de manutenção). */
+  maintenanceActive?: boolean;
+  /** Entradas do menu escondidas (módulos desligados pelo admin). */
+  hiddenHrefs?: string[];
   children: ReactNode;
 };
 
@@ -35,8 +39,12 @@ export function DashboardShell({
   preview = false,
   isAdmin = false,
   announcements = [],
+  maintenanceActive = false,
+  hiddenHrefs = [],
   children,
 }: DashboardShellProps) {
+  const nav = DASHBOARD_NAV.filter((item) => !hiddenHrefs.includes(item.href));
+  const mobileNav = nav.filter((item) => item.mobile);
   const router = useRouter();
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
@@ -85,7 +93,7 @@ export function DashboardShell({
             <div key={group}>
               <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{group}</p>
               <ul className="space-y-0.5">
-                {DASHBOARD_NAV.filter((item) => item.group === group).map((item) => {
+                {nav.filter((item) => item.group === group).map((item) => {
                   const active = isActive(pathname, item.href);
                   return (
                     <li key={item.href}>
@@ -153,6 +161,18 @@ export function DashboardShell({
       </aside>
 
       <section className="min-w-0 flex-1">
+        {maintenanceActive && (
+          <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-400 px-5 py-2 text-center text-xs text-amber-950">
+            <span className="font-semibold">Modo de manutenção ativo</span>
+            <span>· os estudantes estão a ver o ecrã de manutenção; tu entras porque és administrador.</span>
+            <a href="/manutencao" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+              Ver como estudante
+            </a>
+            <Link href="/admin/settings" className="font-semibold underline underline-offset-2">
+              Desligar
+            </Link>
+          </div>
+        )}
         {preview && (
           <div
             role="status"
@@ -200,7 +220,7 @@ export function DashboardShell({
                     <p className="truncate text-xs text-slate-400">{email}</p>
                   </div>
                   <div className="mt-1">
-                    {DASHBOARD_NAV.filter((item) => !item.mobile).map((item) => (
+                    {nav.filter((item) => !item.mobile).map((item) => (
                       <Link
                         key={item.href}
                         href={item.href}
@@ -247,8 +267,8 @@ export function DashboardShell({
         aria-label="Navegação principal (móvel)"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden"
       >
-        <ul className="grid grid-cols-5">
-          {DASHBOARD_NAV.filter((item) => item.mobile).map((item) => {
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${mobileNav.length}, minmax(0, 1fr))` }}>
+          {mobileNav.map((item) => {
             const active = isActive(pathname, item.href);
             return (
               <li key={item.href}>

@@ -56,6 +56,21 @@ async function DashboardFrame({ children }: { children: ReactNode }) {
       preview={user.preview}
       isAdmin={notices.isAdmin}
       announcements={notices.announcements}
+      maintenanceActive={settings.maintenance.enabled}
+      hiddenHrefs={
+        notices.isAdmin
+          ? []
+          : (
+              [
+                ["kamba", "/dashboard/kamba"],
+                ["review", "/dashboard/review"],
+                ["mochila", "/dashboard/mochila"],
+                ["ai", "/dashboard/ai"],
+              ] as const
+            )
+              .filter(([key]) => !settings.modules[key])
+              .map(([, href]) => href)
+      }
     >
       {children}
     </DashboardShell>

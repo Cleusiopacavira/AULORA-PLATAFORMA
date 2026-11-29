@@ -69,6 +69,8 @@ export async function POST(request: Request) {
   const providers = getVisionProviders();
   if (!providers.length) return jsonError(503, "O Kamba ainda não está configurado neste servidor.");
   const settings = await getAppSettings();
+  if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
+  if (!settings.modules.kamba) return jsonError(503, "O Kamba está temporariamente desligado.");
   if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de pedidos à AULORA AI por hora. Tenta novamente mais tarde.");

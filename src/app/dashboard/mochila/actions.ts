@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { MOCHILA, cleanDisplayName, fileTypeFor, formatBytes, storageSlug } from "@/lib/mochila/files";
+import { getAppSettings } from "@/lib/settings";
 import { activeBackend, s3Exists, s3UploadUrl, removeObject, signedUrl, type Backend } from "@/lib/mochila/storage";
 
 /*
@@ -38,6 +39,7 @@ export async function prepareUpload(input: { name: string; size: number; subject
 > {
   const ctx = await authed();
   if (!ctx) return NOT_AUTHED;
+  if (!(await getAppSettings()).modules.mochila) return fail("A Mochila está temporariamente desligada.");
 
   const name = cleanDisplayName(input.name);
   const type = fileTypeFor(name);
