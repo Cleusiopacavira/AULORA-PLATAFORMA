@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { AI_LIMITS } from "@/lib/ai/config";
+import { DEFAULT_LIMITS, parseAiChain, parseCatalog, parseLimits, type AiChain, type Catalog, type Limits } from "@/lib/platform-config";
 
 /** Módulos que o admin pode ligar/desligar (Definições). */
 export type ModuleKey = "kamba" | "review" | "mochila" | "ai";
@@ -14,6 +15,13 @@ export type AppSettings = {
   registrationsOpen: boolean;
   aiMessagesPerHour: number;
   modules: ModuleFlags;
+  /** Modelos de AI e ordem (vazio = a ordem do código). */
+  aiChain: AiChain;
+  limits: Limits;
+  /** Listas do onboarding (vazio = as listas do código). */
+  catalog: Catalog;
+  /** Admins só entram no painel com verificação em dois passos. */
+  adminRequire2fa: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -21,6 +29,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   registrationsOpen: true,
   aiMessagesPerHour: AI_LIMITS.messagesPerHour,
   modules: { kamba: true, review: true, mochila: true, ai: true },
+  aiChain: {},
+  limits: DEFAULT_LIMITS,
+  catalog: {},
+  adminRequire2fa: false,
 };
 
 /** Lê as definições (uma vez por pedido). Sem a tabela ou em caso de erro, usa os valores por defeito. */
@@ -42,6 +54,10 @@ export const getAppSettings = cache(async (): Promise<AppSettings> => {
       aiMessagesPerHour: Number.isFinite(limit) && limit >= 0 ? limit : DEFAULT_SETTINGS.aiMessagesPerHour,
       // Só um "false" explícito desliga um módulo.
       modules: Object.fromEntries(MODULE_KEYS.map((k) => [k, mods[k] !== false])) as ModuleFlags,
+      aiChain: parseAiChain(map.get("ai_chain")),
+      limits: parseLimits(map.get("limits")),
+      catalog: parseCatalog(map.get("catalog")),
+      adminRequire2fa: map.get("admin_require_2fa") === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
