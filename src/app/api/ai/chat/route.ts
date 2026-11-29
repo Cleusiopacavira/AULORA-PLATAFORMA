@@ -2,8 +2,10 @@ import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { buildAcademicContext } from "@/lib/ai/context";
 import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
-import { aiClient, logProviderError, rateLimited } from "@/lib/ai/providers";
+import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
 import { createThinkFilter } from "@/lib/ai/think-filter";
+import { isSuspended } from "@/lib/admin/student";
+import { getAppSettings } from "@/lib/settings";
 import { ensureConversation, saveMessage } from "@/lib/ai/history";
 
 /*
@@ -92,6 +94,7 @@ export async function POST(request: Request) {
   if (!auth.user) {
     return jsonError(401, "Precisas de ter sessão iniciada para usar a AULORA AI.");
   }
+  if (await isSuspended()) return jsonError(403, "A tua conta está suspensa.");
 
   // 2) Pedido válido
   let body: unknown;
@@ -110,7 +113,11 @@ export async function POST(request: Request) {
     return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
   }
 
-  if (rateLimited(auth.user.id)) {
+  // Limite por hora definido no painel de admin (0 = AI desligada).
+  const settings = await getAppSettings();
+  if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
+  if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
+  if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de mensagens por hora. Tenta novamente mais tarde.");
   }
 

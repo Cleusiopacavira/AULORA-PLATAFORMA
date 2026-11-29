@@ -11,6 +11,7 @@ import {
   isKeyOf,
 } from "@/lib/academic/constants";
 import { dayKey } from "@/lib/academic/format";
+import { validateAssessmentNumbers } from "@/lib/academic/validate";
 import { PLAN_LIMITS, luandaToIso, sanitizePlanItems, type PlanItem } from "@/lib/ai/plan";
 
 /*
@@ -29,6 +30,9 @@ async function authed() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
+  // Conta suspensa não grava nada (mesmo com uma sessão aberta antes da suspensão).
+  const { data: suspension } = await supabase.rpc("my_suspension");
+  if (typeof suspension === "string") return null;
   return { supabase, userId: data.user.id };
 }
 
@@ -36,6 +40,8 @@ const NOT_AUTHED = fail(
   "Precisas de ter sessão iniciada para guardar. No modo de pré-visualização nada é gravado."
 );
 const GENERIC = "Não foi possível guardar. Tenta novamente.";
+// Um update com um id que não é do utilizador afeta 0 linhas sem erro: trata-se como "não encontrado".
+const NOT_FOUND = "Este registo não existe ou não é teu.";
 
 function text(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -83,9 +89,10 @@ export async function saveSubject(input: SubjectInput): Promise<ActionResult> {
   const id = uuidOrNull(input.id);
   if (id === undefined) return fail(GENERIC);
 
-  const { error } = id
-    ? await ctx.supabase.from("subjects").update(row).eq("id", id).eq("user_id", ctx.userId)
-    : await ctx.supabase.from("subjects").insert({ ...row, user_id: ctx.userId });
+  const { data: changed, error } = id
+    ? await ctx.supabase.from("subjects").update(row).eq("id", id).eq("user_id", ctx.userId).select("id")
+    : await ctx.supabase.from("subjects").insert({ ...row, user_id: ctx.userId }).select("id");
+  if (!error && !changed?.length) return fail(NOT_FOUND);
 
   if (error) return fail(GENERIC);
   refresh();
@@ -154,9 +161,10 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
     if (current?.completed_at) row.completed_at = current.completed_at;
   }
 
-  const { error } = id
-    ? await ctx.supabase.from("tasks").update(row).eq("id", id).eq("user_id", ctx.userId)
-    : await ctx.supabase.from("tasks").insert({ ...row, user_id: ctx.userId });
+  const { data: changed, error } = id
+    ? await ctx.supabase.from("tasks").update(row).eq("id", id).eq("user_id", ctx.userId).select("id")
+    : await ctx.supabase.from("tasks").insert({ ...row, user_id: ctx.userId }).select("id");
+  if (!error && !changed?.length) return fail(NOT_FOUND);
 
   if (error) return fail(GENERIC);
   refresh();
@@ -237,9 +245,10 @@ export async function saveEvent(input: EventInput): Promise<ActionResult> {
   const id = uuidOrNull(input.id);
   if (id === undefined) return fail(GENERIC);
 
-  const { error } = id
-    ? await ctx.supabase.from("events").update(row).eq("id", id).eq("user_id", ctx.userId)
-    : await ctx.supabase.from("events").insert({ ...row, user_id: ctx.userId });
+  const { data: changed, error } = id
+    ? await ctx.supabase.from("events").update(row).eq("id", id).eq("user_id", ctx.userId).select("id")
+    : await ctx.supabase.from("events").insert({ ...row, user_id: ctx.userId }).select("id");
+  if (!error && !changed?.length) return fail(NOT_FOUND);
 
   if (error) return fail(GENERIC);
   refresh();
@@ -316,22 +325,16 @@ export async function saveAssessment(input: AssessmentInput): Promise<ActionResu
   const subjectId = uuidOrNull(input.subject_id);
   if (!subjectId || !(await ownsSubject(ctx, subjectId))) return fail("Escolhe uma disciplina válida.");
 
-  const weight = Number(input.weight);
-  if (!(weight > 0 && weight <= 100)) return fail("O peso tem de ser maior que 0 (até 100).");
+  // Números validados no servidor (peso, nota máxima, nota): ver src/lib/academic/validate.ts
+  const numbers = validateAssessmentNumbers(input);
+  if (!numbers.ok) return fail(numbers.error);
+  const { weight, maxScore, score } = numbers;
 
   const date =
     typeof input.assessment_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.assessment_date)
       ? input.assessment_date
       : null;
 
-  const maxScore = Number(input.max_score);
-  if (!(maxScore > 0 && maxScore <= 1000)) return fail("A nota máxima tem de ser maior que 0.");
-
-  const hasScore = input.score !== null && input.score !== undefined && `${input.score}` !== "";
-  const score = hasScore ? Number(input.score) : null;
-  if (score !== null && !(score >= 0 && score <= maxScore)) {
-    return fail(`A nota tem de estar entre 0 e ${maxScore}.`);
-  }
 
   const id = uuidOrNull(input.id);
   if (id === undefined) return fail(GENERIC);
@@ -340,8 +343,15 @@ export async function saveAssessment(input: AssessmentInput): Promise<ActionResu
 
   let assessmentId = id;
   if (id) {
-    const { error } = await ctx.supabase.from("assessments").update(row).eq("id", id).eq("user_id", ctx.userId);
+    // Só continua (e mexe nas notas) se a avaliação for mesmo do utilizador.
+    const { data: changed, error } = await ctx.supabase
+      .from("assessments")
+      .update(row)
+      .eq("id", id)
+      .eq("user_id", ctx.userId)
+      .select("id");
     if (error) return fail(GENERIC);
+    if (!changed?.length) return fail(NOT_FOUND);
   } else {
     const { data, error } = await ctx.supabase
       .from("assessments")

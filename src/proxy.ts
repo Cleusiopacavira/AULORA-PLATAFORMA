@@ -2,9 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { MISSING_ENV_MESSAGE, readSupabaseEnv } from "@/lib/supabase/env";
 import { isDevPreview } from "@/lib/dev-preview";
+import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookies";
 
 /** Áreas que exigem sessão. Qualquer subcaminho é protegido. */
-const PRIVATE_PREFIXES = ["/dashboard"];
+const PRIVATE_PREFIXES = ["/dashboard", "/admin"];
 
 /** Páginas que fazem sentido apenas para visitantes sem sessão. */
 const GUEST_ONLY_PATHS = ["/login", "/register", "/forgot-password"];
@@ -28,6 +29,7 @@ export async function proxy(request: NextRequest) {
     env.url,
     env.key,
     {
+      cookieOptions: SUPABASE_COOKIE_OPTIONS,
       cookies: {
         getAll() {
           return request.cookies.getAll();

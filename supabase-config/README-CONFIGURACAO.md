@@ -26,14 +26,19 @@ Cola o HTML de `email-templates/` em cada template e define o assunto:
 
 | Template do Supabase | Ficheiro | Assunto sugerido |
 |---|---|---|
-| Confirm signup | `confirm-signup.html` | `Confirma o teu email na AULORA` |
+| Confirm signup | `confirm-signup.html` | `O teu código de confirmação AULORA` |
 | Reset password | `reset-password.html` | `Redefinir a tua palavra-passe AULORA` |
 | Change email address | `change-email.html` | `Confirma o novo email da tua conta AULORA` |
 | Reauthentication | `reauthentication.html` | `O teu código de segurança AULORA` |
 
-O template de confirmação inclui **o link e o código de 6 dígitos** (`{{ .Token }}`), por isso funcionam
-ambos os caminhos: clicar no botão (`/auth/callback?token_hash=...`) ou escrever o código em `/verify-email`.
-Confirma depois do primeiro teste real que o email chega com os dois.
+**Se o email de registo chega com um link em vez de um código**, é porque o template "Confirm signup"
+ainda é o de origem do Supabase (usa `{{ .ConfirmationURL }}`). Substitui-o por `confirm-signup.html`,
+que envia o **código** (`{{ .Token }}`) para escrever em `/verify-email`, e grava ("Save changes").
+
+Em **Authentication → Providers → Email** confirma também:
+
+- **Email OTP Expiration**: 3600 segundos (1 hora) ou menos.
+- **Email OTP Length**: 6 (a app aceita de 6 a 10 dígitos, mas 6 é o mais fácil de escrever).
 
 ## 4. Resend — domínio e DNS
 
@@ -73,3 +78,33 @@ Sem SMTP personalizado o Supabase usa o serviço embutido, muito limitado e só 
 - [ ] Logout (e abrir `/dashboard` a seguir)
 - [ ] Perfil: alterar nome e palavra-passe
 - [ ] Testar em telemóvel (navegação móvel do dashboard)
+
+## 7. Painel de administração (`/admin`)
+
+1. Abre `sql/04_admin.sql` e, na última instrução, troca `o-teu-email@exemplo.com` pelo email da tua conta
+   AULORA (já registada e confirmada).
+2. SQL Editor → New query → cola o ficheiro → **Run**. Pode ser executado de novo sem problemas.
+3. Entra na AULORA com essa conta: aparece **Painel admin** na barra lateral (grupo Conta).
+
+Papéis:
+
+- **Admin**: vê estatísticas, gere utilizadores (suspender/reativar, reenviar código, repor palavra-passe)
+  e anúncios.
+- **Super admin**: tudo o que o admin faz, mais gerir outros admins e apagar contas.
+
+Segurança: o papel fica numa tabela própria sem acesso direto. Todas as ações passam por funções que
+confirmam o papel na base de dados e ficam registadas em **Auditoria**. A chave `service_role` não é usada.
+Quem não é admin recebe "página não encontrada" em `/admin`.
+
+### Funcionalidades extra do painel (`sql/05_admin_extra.sql`)
+
+Executa **depois** do 04 (SQL Editor → colar → Run). Ativa:
+
+- **Suporte**: os estudantes enviam pedidos em "Ajuda e suporte"; o admin responde em `/admin/support`.
+- **Notas internas** na ficha de cada utilizador (só a equipa vê).
+- **Definições** (`/admin/settings`, só super admin): modo de manutenção, abrir/fechar registos e limite
+  de mensagens da AULORA AI por hora.
+- **Estatísticas**: funil de ativação, instituições e perguntas à AI por dia; **exportação CSV** dos utilizadores.
+
+Fechar os registos no painel esconde o formulário. Para bloquear também pela API, desliga
+"Allow new users to sign up" em Authentication → Sign In / Providers.

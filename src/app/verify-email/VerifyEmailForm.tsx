@@ -38,8 +38,9 @@ export function VerifyEmailForm() {
       return;
     }
 
-    if (!/^\d{6}$/.test(token)) {
-      setError("Introduz um código válido de 6 dígitos.");
+    // O tamanho do código é uma definição do Supabase (6 a 10 dígitos; por defeito 6).
+    if (!/^\d{6,10}$/.test(token)) {
+      setError("Introduz o código que recebeste por email (só números).");
       return;
     }
 
@@ -99,7 +100,7 @@ export function VerifyEmailForm() {
       if (resendError) {
         setError(mapAuthError(resendError));
       } else {
-        setMessage("Se o email puder receber uma nova confirmação, enviámos outra mensagem.");
+        setMessage("Enviámos um novo código. Pode demorar 1 a 2 minutos a chegar.");
         setToken("");
         cooldown.start();
       }
@@ -116,7 +117,7 @@ export function VerifyEmailForm() {
       title="Confirma o teu email."
       description={
         <>
-          Enviámos um email com um código de 6 dígitos (e um link de confirmação) para:
+          Enviámos um código de confirmação para:
           <span className="mt-2 block break-all font-semibold text-noite">
             {hasEmail ? email : "email não indicado"}
           </span>
@@ -134,10 +135,10 @@ export function VerifyEmailForm() {
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={10}
             required
             value={token}
-            onChange={(e) => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            onChange={(e) => setToken(e.target.value.replace(/\D/g, "").slice(0, 10))}
             placeholder="000000"
             className="w-full rounded-xl border border-slate-200 px-4 py-4 text-center text-2xl font-bold tracking-[0.5em] text-noite outline-none transition focus:border-eletrico focus:ring-2 focus:ring-eletrico/10"
           />
@@ -148,7 +149,7 @@ export function VerifyEmailForm() {
 
         <button
           type="submit"
-          disabled={loading || token.length !== 6 || !hasEmail}
+          disabled={loading || token.length < 6 || !hasEmail}
           className="w-full rounded-xl bg-eletrico py-4 text-sm font-bold text-white transition hover:bg-eletrico-escuro disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? "A verificar..." : "Confirmar email"}

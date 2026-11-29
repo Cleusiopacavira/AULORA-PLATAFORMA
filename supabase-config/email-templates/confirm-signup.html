@@ -3,35 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Confirma o teu email</title>
+<meta name="color-scheme" content="light">
+<title>O teu código AULORA</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F5F7FA;font-family:Arial,Helvetica,sans-serif;color:#14243A;">
-<span style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirma o teu email para ativar a tua conta AULORA.</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F5F7FA;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#EEF2FA;font-family:Arial,Helvetica,sans-serif;color:#0B1B3F;">
+<!-- Pré-visualização na caixa de entrada -->
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;color:#EEF2FA;">O teu código de confirmação AULORA é {{ .Token }}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#EEF2FA;padding:32px 16px;">
   <tr><td align="center">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#FFFFFF;border-radius:20px;overflow:hidden;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#FFFFFF;border-radius:20px;overflow:hidden;">
+      <!-- Cabeçalho -->
       <tr>
-        <td style="background-color:#14243A;padding:28px 36px;">
-          <span style="font-size:26px;font-weight:bold;letter-spacing:-0.5px;color:#FFFFFF;">AULORA<span style="color:#C8FF55;">.</span></span>
+        <td style="background-color:#0B1B3F;padding:26px 36px;">
+          <span style="font-size:20px;font-weight:bold;letter-spacing:5px;color:#FFFFFF;">AULORA</span>
         </td>
       </tr>
+      <!-- Conteúdo -->
       <tr>
-        <td style="padding:36px;">
-          <h1 style="margin:0 0 12px 0;font-size:24px;line-height:1.3;color:#14243A;">Confirma o teu email</h1>
-          <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#475569;">Bem-vindo à AULORA! Falta só um passo para ativares a tua conta. Usa o botão abaixo ou introduz o código na página de verificação.</p>
-          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;"><tr><td style="background-color:#087CC1;border-radius:12px;">
-            <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/dashboard" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Confirmar email</a>
-          </td></tr></table>
-          <p style="margin:0 0 8px 0;font-size:12px;line-height:1.6;color:#94A3B8;">Se o botão não funcionar, copia e cola este endereço no browser:<br><span style="word-break:break-all;color:#087CC1;">{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/dashboard</span></p>
-          <p style="margin:0 0 8px 0;font-size:13px;color:#64748B;">O teu código de confirmação</p>
-          <p style="margin:0 0 24px 0;padding:16px;background-color:#F5F7FA;border-radius:12px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:10px;color:#14243A;">{{ .Token }}</p>
-          <p style="margin:28px 0 0 0;font-size:13px;line-height:1.6;color:#64748B;">O código e o link expiram em pouco tempo. Se não criaste uma conta na AULORA, podes ignorar este email.</p>
+        <td style="padding:36px 36px 8px 36px;">
+          <p style="margin:0 0 8px 0;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#2F6BFF;">Confirmação de conta</p>
+          <h1 style="margin:0 0 14px 0;font-size:24px;line-height:1.3;color:#0B1B3F;">O teu código de confirmação</h1>
+          <p style="margin:0 0 26px 0;font-size:15px;line-height:1.6;color:#475569;">Bem-vindo à AULORA! Introduz este código na página de verificação para ativares a tua conta.</p>
+
+          <!-- Código -->
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 26px 0;">
+            <tr>
+              <td align="center" style="background-color:#EEF2FA;border:1px solid #D6E2FF;border-radius:16px;padding:22px 12px;">
+                <span style="font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:bold;letter-spacing:12px;color:#0B1B3F;">{{ .Token }}</span>
+              </td>
+            </tr>
+          </table>
+
+          <p style="margin:0 0 6px 0;font-size:13px;line-height:1.6;color:#64748B;">O código expira dentro de pouco tempo e só pode ser usado uma vez.</p>
+          <p style="margin:0 0 28px 0;font-size:13px;line-height:1.6;color:#64748B;">Fechaste a página? Abre <span style="color:#2F6BFF;">{{ .SiteURL }}/verify-email?email={{ .Email }}</span> e introduz o código.</p>
         </td>
       </tr>
+      <!-- Segurança -->
       <tr>
-        <td style="background-color:#F5F7FA;padding:20px 36px;font-size:12px;line-height:1.6;color:#94A3B8;">
-          AULORA — Own your time. Shape your future.<br>
-          Esta mensagem foi enviada automaticamente. Não respondas a este email.
+        <td style="padding:0 36px 32px 36px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="border-top:1px solid #E2E8F0;padding-top:20px;font-size:12px;line-height:1.6;color:#94A3B8;">
+                Não pediste este código? Podes ignorar este email: sem o código, ninguém consegue ativar a conta. A equipa AULORA nunca te pede este código por telefone ou mensagem.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <!-- Rodapé -->
+      <tr>
+        <td style="background-color:#F8FAFC;padding:18px 36px;font-size:12px;line-height:1.6;color:#94A3B8;">
+          AULORA — Conhecimento com direcção.<br>
+          Mensagem automática. Não respondas a este email.
         </td>
       </tr>
     </table>

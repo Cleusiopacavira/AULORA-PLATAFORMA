@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# segredos locais (nunca no Git)
+CHS.txt
+*.pem
+*.key
+secrets*.txt
+credentials*.json

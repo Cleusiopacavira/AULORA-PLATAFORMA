@@ -20,14 +20,31 @@ export function logProviderError(provider: AiProvider, error: unknown) {
 // Em produção serverless cada instância tem o seu contador; para um limite global, guardar na base de dados.
 const usage = new Map<string, number[]>();
 
-export function rateLimited(userId: string): boolean {
+export function rateLimited(userId: string, limit: number = AI_LIMITS.messagesPerHour): boolean {
   const now = Date.now();
   const recent = (usage.get(userId) ?? []).filter((t) => now - t < 3_600_000);
-  if (recent.length >= AI_LIMITS.messagesPerHour) {
+  if (recent.length >= limit) {
     usage.set(userId, recent);
     return true;
   }
   recent.push(now);
   usage.set(userId, recent);
   return false;
+}
+
+type RpcClient = {
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+};
+
+/**
+ * Conta uma mensagem à AI e diz se o utilizador passou o limite por hora.
+ * Usa o contador atómico da base de dados (ai_consume, SQL 06), partilhado por todas as
+ * instâncias do servidor; se ainda não existir, usa o limite em memória desta instância.
+ */
+export async function aiQuotaExceeded(supabase: RpcClient, userId: string, limit: number): Promise<boolean> {
+  const { data, error } = await supabase.rpc("ai_consume", { p_limit: limit });
+  if (!error) return data !== true;
+  const missing = ["PGRST202", "42883"].includes(error.code ?? "");
+  if (!missing) console.error("[AULORA AI] ai_consume:", error.message);
+  return rateLimited(userId, limit);
 }

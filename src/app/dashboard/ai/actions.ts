@@ -9,7 +9,10 @@ import type { ActionResult } from "@/app/dashboard/actions";
 async function authed() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  return data.user ? { supabase, userId: data.user.id } : null;
+  if (!data.user) return null;
+  const { data: suspension } = await supabase.rpc("my_suspension");
+  if (typeof suspension === "string") return null;
+  return { supabase, userId: data.user.id };
 }
 
 export async function deleteAiConversation(id: string): Promise<ActionResult> {

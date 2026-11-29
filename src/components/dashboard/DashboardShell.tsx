@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { DASHBOARD_NAV, NAV_GROUPS, isActive } from "./nav";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 
 type DashboardShellProps = {
   displayName: string;
@@ -15,6 +16,9 @@ type DashboardShellProps = {
   todayLabel: string;
   /** Modo de pré-visualização sem conta (só em desenvolvimento). */
   preview?: boolean;
+  /** Mostra o link para o painel de administração. */
+  isAdmin?: boolean;
+  announcements?: { id: string; title: string; body: string; level: "info" | "warning" | "success" }[];
   children: ReactNode;
 };
 
@@ -23,7 +27,15 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "A";
 }
 
-export function DashboardShell({ displayName, email, todayLabel, preview = false, children }: DashboardShellProps) {
+export function DashboardShell({
+  displayName,
+  email,
+  todayLabel,
+  preview = false,
+  isAdmin = false,
+  announcements = [],
+  children,
+}: DashboardShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
@@ -94,6 +106,16 @@ export function DashboardShell({ displayName, email, todayLabel, preview = false
                   );
                 })}
               </ul>
+              {group === "Conta" && isAdmin && (
+                <Link
+                  href="/admin"
+                  className="mt-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-nevoa hover:text-noite"
+                >
+                  <Icon name="shield" size={18} className="text-slate-400" />
+                  <span className="flex-1">Painel admin</span>
+                  <Icon name="arrowRight" size={14} className="text-slate-300" />
+                </Link>
+              )}
             </div>
           ))}
         </nav>
@@ -178,6 +200,20 @@ export function DashboardShell({ displayName, email, todayLabel, preview = false
                   >
                     <Icon name="user" size={16} /> Perfil
                   </Link>
+                  <Link
+                    href="/dashboard/support"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-nevoa hover:text-noite"
+                  >
+                    <Icon name="message" size={16} /> Ajuda e suporte
+                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/admin"
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-nevoa hover:text-noite"
+                    >
+                      <Icon name="shield" size={16} /> Painel admin
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -197,6 +233,7 @@ export function DashboardShell({ displayName, email, todayLabel, preview = false
           key={pathname}
           className="animate-fade-up mx-auto max-w-7xl space-y-8 p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-10"
         >
+          {announcements.length > 0 && <AnnouncementBanner items={announcements} />}
           {children}
         </div>
       </section>

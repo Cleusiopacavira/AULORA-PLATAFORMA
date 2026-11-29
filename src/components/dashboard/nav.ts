@@ -18,6 +18,7 @@ export const DASHBOARD_NAV: NavItem[] = [
   { href: "/dashboard/grades", label: "Notas", short: "Notas", icon: "chart", group: "Workspace", mobile: true },
   { href: "/dashboard/ai", label: "AULORA AI", short: "AI", icon: "sparkles", group: "Assistente", mobile: true },
   { href: "/dashboard/profile", label: "Perfil", short: "Perfil", icon: "user", group: "Conta", mobile: false },
+  { href: "/dashboard/support", label: "Ajuda e suporte", short: "Ajuda", icon: "message", group: "Conta", mobile: false },
 ];
 
 export const NAV_GROUPS = ["Workspace", "Assistente", "Conta"] as const;

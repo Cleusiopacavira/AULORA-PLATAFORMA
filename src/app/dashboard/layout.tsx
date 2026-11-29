@@ -4,6 +4,10 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { formatLongDate } from "@/lib/academic/format";
+import { getStudentNotices } from "@/lib/admin/student";
+import { SuspendedScreen } from "@/components/dashboard/SuspendedScreen";
+import { MaintenanceScreen } from "@/components/dashboard/MaintenanceScreen";
+import { getAppSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -24,9 +28,25 @@ async function DashboardFrame({ children }: { children: ReactNode }) {
   // A data de hoje calcula-se só no pedido, nunca no prerender.
   await connection();
   const todayLabel = formatLongDate(new Date());
+  // Papel de admin, suspensão e anúncios (sem efeito enquanto o SQL do painel não existir).
+  const [notices, settings] = await Promise.all([
+    user.preview ? Promise.resolve({ isAdmin: true, suspension: null, announcements: [] }) : getStudentNotices(),
+    getAppSettings(),
+  ]);
+
+  if (notices.suspension !== null) return <SuspendedScreen reason={notices.suspension} />;
+  // Modo de manutenção: os estudantes veem um aviso; os admins continuam a entrar.
+  if (settings.maintenance.enabled && !notices.isAdmin) return <MaintenanceScreen message={settings.maintenance.message} />;
 
   return (
-    <DashboardShell displayName={user.displayName} email={user.email} todayLabel={todayLabel} preview={user.preview}>
+    <DashboardShell
+      displayName={user.displayName}
+      email={user.email}
+      todayLabel={todayLabel}
+      preview={user.preview}
+      isAdmin={notices.isAdmin}
+      announcements={notices.announcements}
+    >
       {children}
     </DashboardShell>
   );

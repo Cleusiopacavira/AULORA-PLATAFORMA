@@ -1,9 +1,11 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { AI_REASONING_EFFORT, getAiProviders } from "@/lib/ai/config";
-import { aiClient, logProviderError, rateLimited } from "@/lib/ai/providers";
+import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
 import { PLAN_LIMITS, parsePlanJson, sanitizePlanItems, type PlanItem } from "@/lib/ai/plan";
 import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
+import { isSuspended } from "@/lib/admin/student";
+import { getAppSettings } from "@/lib/settings";
 
 /*
  * POST /api/ai/plan — transforma um plano de estudo escrito pela AULORA AI numa lista de
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return jsonError(401, "Precisas de ter sessão iniciada para adicionar ao Planner.");
+  if (await isSuspended()) return jsonError(403, "A tua conta está suspensa.");
 
   let text: unknown;
   try {
@@ -50,7 +53,9 @@ export async function POST(request: Request) {
 
   const providers = getAiProviders();
   if (!providers.length) return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
-  if (rateLimited(auth.user.id)) {
+  const settings = await getAppSettings();
+  if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
+  if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de pedidos à AULORA AI por hora. Tenta novamente mais tarde.");
   }
 

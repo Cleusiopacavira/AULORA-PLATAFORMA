@@ -1,7 +1,39 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+
+/** Origem do projeto Supabase (a única API externa que o browser chama). */
+function supabaseOrigin(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
+  } catch {
+    return "";
+  }
+}
+
+/*
+ * Content-Security-Policy. Bloqueia scripts de outros sites, eval (em produção), iframes,
+ * <object>, <base> e envios de formulários para fora. 'unsafe-inline' nos scripts é preciso
+ * enquanto não houver nonces (exige páginas 100% dinâmicas); nos estilos, pelo KaTeX/Tailwind.
+ */
+const sb = supabaseOrigin();
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${sb ? ` ${sb} ${sb.replace(/^https:/, "wss:")}` : ""}${isDev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

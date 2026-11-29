@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabaseEnv } from "./env";
+import { SUPABASE_COOKIE_OPTIONS } from "./cookies";
 
 export async function createClient() {
   const { url, key } = getSupabaseEnv();
@@ -10,6 +11,7 @@ export async function createClient() {
     url,
     key,
     {
+      cookieOptions: SUPABASE_COOKIE_OPTIONS,
       cookies: {
         getAll() {
           return cookieStore.getAll();

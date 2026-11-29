@@ -18,6 +18,9 @@ export function mapAuthError(error: AuthLikeError): string {
   if (code === "over_email_send_rate_limit" || message.includes("email rate limit")) {
     return "Foram enviados demasiados emails. Aguarda alguns minutos antes de pedir outro.";
   }
+  if (code === "user_banned" || message.includes("banned")) {
+    return "Esta conta está suspensa. Se achas que é um engano, contacta o suporte da AULORA.";
+  }
   if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
     return "O teu email ainda não foi confirmado.";
   }
