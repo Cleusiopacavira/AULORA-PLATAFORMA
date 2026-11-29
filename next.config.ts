@@ -22,7 +22,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // Supabase: miniaturas das imagens da Mochila (links temporários).
+  `img-src 'self' data: blob:${sb ? ` ${sb}` : ""}`,
   "font-src 'self' data:",
   `connect-src 'self'${sb ? ` ${sb} ${sb.replace(/^https:/, "wss:")}` : ""}${isDev ? " ws: wss:" : ""}`,
   "frame-ancestors 'none'",
@@ -66,7 +67,17 @@ const nextConfig: NextConfig = {
     return [{ source: "/dashboard/grades", destination: "/dashboard/subjects", permanent: true }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Service worker das notificações: sempre a versão mais recente.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+    ];
   },
 };
 

@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { DASHBOARD_NAV, NAV_GROUPS, isActive } from "./nav";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+import { NotificationBell } from "./NotificationBell";
 
 type DashboardShellProps = {
   displayName: string;
@@ -171,6 +172,7 @@ export function DashboardShell({
             </div>
 
             <div className="flex items-center gap-2">
+              <NotificationBell preview={preview} />
               {!onAi && (
                 <Link
                   href="/dashboard/ai"
@@ -194,18 +196,17 @@ export function DashboardShell({
                     <p className="truncate text-sm font-semibold">{displayName}</p>
                     <p className="truncate text-xs text-slate-400">{email}</p>
                   </div>
-                  <Link
-                    href="/dashboard/profile"
-                    className="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-nevoa hover:text-noite"
-                  >
-                    <Icon name="user" size={16} /> Perfil
-                  </Link>
-                  <Link
-                    href="/dashboard/support"
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-nevoa hover:text-noite"
-                  >
-                    <Icon name="message" size={16} /> Ajuda e suporte
-                  </Link>
+                  <div className="mt-1">
+                    {DASHBOARD_NAV.filter((item) => !item.mobile).map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-nevoa hover:text-noite"
+                      >
+                        <Icon name={item.icon} size={16} /> {item.label}
+                      </Link>
+                    ))}
+                  </div>
                   {isAdmin && (
                     <Link
                       href="/admin"

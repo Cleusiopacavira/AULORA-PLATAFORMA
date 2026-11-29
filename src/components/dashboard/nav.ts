@@ -16,7 +16,10 @@ export const DASHBOARD_NAV: NavItem[] = [
   { href: "/dashboard/planner", label: "Planner", short: "Planner", icon: "calendar", group: "Workspace", mobile: true },
   { href: "/dashboard/tasks", label: "Tarefas", short: "Tarefas", icon: "tasks", group: "Workspace", mobile: true },
   { href: "/dashboard/subjects", label: "Disciplinas", short: "Disciplinas", icon: "book", group: "Workspace", mobile: true },
+  { href: "/dashboard/review", label: "Revisão", short: "Revisão", icon: "cards", group: "Workspace", mobile: false },
+  { href: "/dashboard/mochila", label: "Mochila", short: "Mochila", icon: "folder", group: "Workspace", mobile: false },
   { href: "/dashboard/ai", label: "AULORA AI", short: "AI", icon: "sparkles", group: "Assistente", mobile: true },
+  { href: "/dashboard/notifications", label: "Notificações", short: "Avisos", icon: "bell", group: "Conta", mobile: false },
   { href: "/dashboard/profile", label: "Perfil", short: "Perfil", icon: "user", group: "Conta", mobile: false },
   { href: "/dashboard/support", label: "Ajuda e suporte", short: "Ajuda", icon: "message", group: "Conta", mobile: false },
 ];

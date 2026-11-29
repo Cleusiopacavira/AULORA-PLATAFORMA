@@ -5,6 +5,8 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { getAssessments, getEvents, getSubjects, getTasks } from "@/lib/academic/queries";
 import { addDays, dayKey, dueLabel, formatKeyDayMonth, formatKeyWeekday, formatTime, keyToDate, startOfWeek } from "@/lib/academic/format";
 import { SYMBOL_PATHS } from "@/components/ui/Logo";
+import { getDueCount } from "@/lib/review/queries";
+import { DEMO_STATS } from "@/lib/review/demo";
 
 function getGreeting() {
   const hour = Number(
@@ -87,11 +89,12 @@ export default async function DashboardPage() {
   // Luanda é UTC+1 todo o ano.
   const isoAt = (key: string) => new Date(`${key}T00:00:00+01:00`).toISOString();
 
-  const [tasks, subjects, assessments, weekEvents] = await Promise.all([
+  const [tasks, subjects, assessments, weekEvents, dueCards] = await Promise.all([
     getTasks(),
     getSubjects(),
     getAssessments(),
     getEvents(isoAt(weekStart), isoAt(addDays(weekStart, 7))),
+    user.preview ? DEMO_STATS.dueNow : getDueCount(new Date()),
   ]);
 
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
@@ -180,11 +183,12 @@ export default async function DashboardPage() {
           detail={upcomingAssessments ? plural(upcomingAssessments, "teste/exame marcado", "testes/exames marcados") : "Sem testes marcados"}
         />
         <StatCard
-          href="/dashboard/planner"
-          icon="calendar"
-          label="Hoje"
-          value={String(todayEvents.length)}
-          detail={todayEvents.length === 1 ? "evento na agenda" : "eventos na agenda"}
+          href={dueCards ? "/dashboard/review/study" : "/dashboard/review"}
+          icon="cards"
+          label="Para rever"
+          value={String(dueCards)}
+          detail={dueCards ? (dueCards === 1 ? "cartão à tua espera" : "cartões à tua espera") : "Revisão em dia"}
+          tone={dueCards ? "accent" : "default"}
         />
         <StatCard
           href="/dashboard/subjects"
