@@ -18,16 +18,16 @@ const NAV_LINKS = [
 ];
 
 const FACTS = [
-  { value: "4", suffix: "", label: "módulos ligados entre si: Planner, Tarefas, Notas e AI" },
+  { value: "4", suffix: "", label: "módulos ligados entre si: Planner, Tarefas, Disciplinas e AI" },
   { value: "24", suffix: "h", label: "a AULORA AI está disponível a qualquer hora" },
   { value: "0", suffix: " Kz", label: "para criar conta e começar a organizar o semestre" },
-  { value: "1", suffix: "", label: "único lugar para aulas, prazos, tarefas e notas" },
+  { value: "1", suffix: "", label: "único lugar para aulas, prazos, tarefas e testes" },
 ];
 
 const FEATURES: { icon: IconName; title: string; tag: string; text: string; href: string }[] = [
   { icon: "calendar", title: "Planner", tag: "Semana à vista", text: "Aulas, exames e sessões de estudo num calendário semanal.", href: "/register" },
   { icon: "tasks", title: "Tarefas", tag: "Prazos e prioridades", text: "Trabalhos por disciplina, com alertas de atraso.", href: "/register" },
-  { icon: "chart", title: "Notas", tag: "Média ponderada", text: "Regista avaliações e vê a média de cada disciplina.", href: "/register" },
+  { icon: "book", title: "Disciplinas", tag: "Testes e exames", text: "As tuas disciplinas e as datas de cada teste, sempre à vista.", href: "/register" },
   { icon: "sparkles", title: "AULORA AI", tag: "Assistente", text: "Explica matérias e cria planos que vão direto para o Planner.", href: "/register" },
 ];
 
@@ -42,7 +42,7 @@ const FAQ = [
   { q: "A AULORA é gratuita?", a: "Sim. Criar conta e começar a usar a plataforma é gratuito." },
   {
     q: "Para quem é a AULORA?",
-    a: "Para estudantes universitários que querem organizar aulas, tarefas, prazos e notas num só lugar, em vez de espalhados por cadernos, apps e mensagens.",
+    a: "Para estudantes universitários que querem organizar aulas, tarefas, prazos e testes num só lugar, em vez de espalhados por cadernos, apps e mensagens.",
   },
   {
     q: "Os meus dados estão seguros?",
@@ -247,7 +247,7 @@ export default function Home() {
               O teu semestre organizado, com direcção.
             </h1>
             <p className="animate-fade-up [animation-delay:160ms] mx-auto mt-5 max-w-xl text-base leading-7 text-pretty text-slate-500 sm:text-lg">
-              Aulas, prazos, tarefas e notas num único workspace, com um assistente inteligente que te ajuda a estudar melhor.
+              Aulas, prazos, tarefas e testes num único workspace, com um assistente inteligente que te ajuda a estudar melhor.
             </p>
             <div className="animate-fade-up [animation-delay:240ms] mt-8 flex flex-wrap justify-center gap-3">
               <Link
@@ -275,8 +275,8 @@ export default function Home() {
               </Link>
               <Link href="/register" className="group relative isolate flex min-h-52 flex-col overflow-hidden rounded-[28px] bg-eletrico p-6 text-white transition duration-300 hover:-translate-y-1 animate-scale-in [animation-delay:420ms]">
                 <SoftShapes color="#FFFFFF" opacity={0.14} />
-                <span className="font-display text-2xl font-medium">Tarefas e notas</span>
-                <span className="mt-2 max-w-[14rem] text-sm leading-6 text-white/80">Prazos, prioridades e médias por disciplina</span>
+                <span className="font-display text-2xl font-medium">Tarefas e testes</span>
+                <span className="mt-2 max-w-[14rem] text-sm leading-6 text-white/80">Prazos, prioridades e datas de testes por disciplina</span>
                 <Icon name="tasks" size={22} className="mt-auto" />
               </Link>
               <Link href="/register" className="group relative isolate flex min-h-52 flex-col overflow-hidden rounded-[28px] bg-noite p-6 text-white transition duration-300 hover:-translate-y-1 animate-scale-in [animation-delay:520ms]">
@@ -366,7 +366,7 @@ export default function Home() {
             <div className="max-w-sm">
               <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">Funcionalidades</h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Cada módulo alimenta o outro: os prazos aparecem no Planner, as notas mostram onde precisas de estudar mais.
+                Cada módulo alimenta o outro: os prazos aparecem no Planner e as datas dos testes guiam os planos da AI.
               </p>
             </div>
             <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">

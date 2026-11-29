@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ASSESSMENT_TYPES,
   SUBJECT_COLORS,
@@ -9,7 +9,7 @@ import {
   type AssessmentType,
   type Subject,
 } from "@/lib/academic/constants";
-import { formatKeyDayMonth } from "@/lib/academic/format";
+import { formatKeyDayMonth, formatKeyWeekday, keyToDate } from "@/lib/academic/format";
 import { formatGrade, normalize, overallAverage, subjectAverage } from "@/lib/academic/grades";
 import { deleteAssessment, deleteSubject, saveAssessment, saveSubject } from "@/app/dashboard/actions";
 import { Icon } from "@/components/ui/Icon";
@@ -30,6 +30,9 @@ import {
 
 type AssessmentDraft = { subjectId: string; assessment: Assessment | null };
 
+/** Preferência "mostrar notas" (as notas são opcionais; por defeito ficam escondidas). */
+const GRADES_KEY = "aulora-mostrar-notas";
+
 function gradeTone(value: number | null, scale: number) {
   if (value === null) return "text-slate-400";
   const ratio = value / scale;
@@ -38,24 +41,66 @@ function gradeTone(value: number | null, scale: number) {
   return "text-red-600";
 }
 
-export function GradesBoard({
+/** Dias até uma data "AAAA-MM-DD" (negativo = já passou). */
+function daysUntil(key: string, todayKey: string) {
+  return Math.round((keyToDate(key).getTime() - keyToDate(todayKey).getTime()) / 86_400_000);
+}
+
+function whenLabel(days: number) {
+  if (days === 0) return "Hoje";
+  if (days === 1) return "Amanhã";
+  if (days < 0) return days === -1 ? "Ontem" : `Há ${-days} dias`;
+  return `Em ${days} dias`;
+}
+
+export function SubjectsBoard({
   subjects,
   assessments,
   scale,
+  todayKey,
 }: {
   subjects: Subject[];
   assessments: Assessment[];
   scale: number;
+  todayKey: string;
 }) {
   const [editingSubject, setEditingSubject] = useState<Subject | "new" | null>(null);
   const [assessmentDraft, setAssessmentDraft] = useState<AssessmentDraft | null>(null);
+  const [showGrades, setShowGrades] = useState(false);
 
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- preferência guardada no browser
+      setShowGrades(localStorage.getItem(GRADES_KEY) === "1");
+    } catch {}
+  }, []);
+
+  function toggleGrades() {
+    const next = !showGrades;
+    setShowGrades(next);
+    try {
+      localStorage.setItem(GRADES_KEY, next ? "1" : "0");
+    } catch {}
+  }
+
+  // Avaliações de cada disciplina: as próximas primeiro (por data), depois as passadas e as sem data.
   const bySubject = new Map<string, Assessment[]>();
   for (const a of assessments) {
     const list = bySubject.get(a.subject_id) ?? [];
     list.push(a);
     bySubject.set(a.subject_id, list);
   }
+  const rank = (a: Assessment) => (!a.assessment_date ? 2 : a.assessment_date >= todayKey ? 0 : 1);
+  for (const list of bySubject.values()) {
+    list.sort((x, y) => rank(x) - rank(y) || (rank(x) === 1 ? (y.assessment_date ?? "").localeCompare(x.assessment_date ?? "") : (x.assessment_date ?? "").localeCompare(y.assessment_date ?? "")));
+  }
+
+  const subjectName = new Map(subjects.map((s) => [s.id, s.name]));
+  const upcoming = assessments
+    .filter((a) => a.assessment_date && a.assessment_date >= todayKey)
+    .sort((x, y) => x.assessment_date!.localeCompare(y.assessment_date!));
+  const next = upcoming[0];
+  const thisWeek = upcoming.filter((a) => daysUntil(a.assessment_date!, todayKey) <= 7).length;
 
   const averages = subjects.map((s) => subjectAverage(bySubject.get(s.id) ?? [], scale));
   const overall = overallAverage(averages);
@@ -64,12 +109,19 @@ export function GradesBoard({
   return (
     <>
       <PageHeader
-        title="Notas"
-        description="Disciplinas, avaliações e médias ponderadas."
+        title="Disciplinas"
+        description="As tuas disciplinas e as datas de testes, exames e trabalhos."
         action={
-          <button type="button" onClick={() => setEditingSubject("new")} className={buttonStyles.primary}>
-            <Icon name="plus" size={16} /> Nova disciplina
-          </button>
+          <>
+            {subjects.length > 0 && (
+              <button type="button" onClick={toggleGrades} aria-pressed={showGrades} className={buttonStyles.secondary}>
+                <Icon name={showGrades ? "eyeOff" : "chart"} size={16} /> {showGrades ? "Esconder notas" : "Mostrar notas"}
+              </button>
+            )}
+            <button type="button" onClick={() => setEditingSubject("new")} className={buttonStyles.primary}>
+              <Icon name="plus" size={16} /> Nova disciplina
+            </button>
+          </>
         }
       />
 
@@ -77,7 +129,7 @@ export function GradesBoard({
         <EmptyState
           icon="book"
           title="Adiciona as tuas disciplinas"
-          description="Começa pelas disciplinas deste semestre. Depois registas as avaliações e a AULORA calcula as médias por ti."
+          description="Começa pelas disciplinas deste semestre. Depois marca os testes e exames para a AULORA AI te ajudar a preparar."
           action={
             <button type="button" onClick={() => setEditingSubject("new")} className={buttonStyles.primary}>
               <Icon name="plus" size={16} /> Adicionar disciplina
@@ -87,34 +139,50 @@ export function GradesBoard({
       ) : (
         <>
           {/* RESUMO */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="stagger grid gap-4 sm:grid-cols-3">
             <div className="relative overflow-hidden rounded-2xl bg-noite p-5 text-white">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-eletrico-claro">Média geral</p>
-              <p className="mt-2 font-display text-4xl font-semibold tracking-tight">
-                {formatGrade(overall)}
-                <span className="ml-1 text-lg font-medium text-slate-400">/{scale}</span>
-              </p>
-              <p className="mt-1 text-xs text-slate-400">Média das disciplinas com notas</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-eletrico-claro">Próxima avaliação</p>
+              {next ? (
+                <>
+                  <p className="mt-2 font-display text-2xl font-semibold tracking-tight">{whenLabel(daysUntil(next.assessment_date!, todayKey))}</p>
+                  <p className="mt-1 truncate text-sm text-slate-300">
+                    {next.title} · {subjectName.get(next.subject_id)}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 font-display text-2xl font-semibold tracking-tight">Nenhuma marcada</p>
+                  <p className="mt-1 text-sm text-slate-300">Adiciona as datas dos teus testes.</p>
+                </>
+              )}
             </div>
-            <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
+            <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Disciplinas</p>
               <p className="mt-2 font-display text-4xl font-semibold tracking-tight">{subjects.length}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {averages.filter((a) => a !== null).length} com notas
-              </p>
+              <p className="mt-1 text-xs text-slate-500">neste semestre</p>
             </div>
-            <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Avaliações</p>
-              <p className="mt-2 font-display text-4xl font-semibold tracking-tight">
-                {graded}
-                <span className="ml-1 text-lg font-medium text-slate-400">/{assessments.length}</span>
-              </p>
-              <p className="mt-1 text-xs text-slate-500">classificadas</p>
-            </div>
+            {showGrades ? (
+              <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Média geral</p>
+                <p className="mt-2 font-display text-4xl font-semibold tracking-tight">
+                  {formatGrade(overall)}
+                  <span className="ml-1 text-lg font-medium text-slate-400">/{scale}</span>
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {graded} de {assessments.length} avaliações com nota
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Próximos 7 dias</p>
+                <p className="mt-2 font-display text-4xl font-semibold tracking-tight">{thisWeek}</p>
+                <p className="mt-1 text-xs text-slate-500">{thisWeek === 1 ? "avaliação marcada" : "avaliações marcadas"}</p>
+              </div>
+            )}
           </div>
 
           {/* DISCIPLINAS */}
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="stagger grid gap-5 xl:grid-cols-2">
             {subjects.map((subject, i) => {
               const list = bySubject.get(subject.id) ?? [];
               const avg = averages[i];
@@ -122,7 +190,7 @@ export function GradesBoard({
                 <section
                   key={subject.id}
                   aria-labelledby={`subj-${subject.id}`}
-                  className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"
+                  className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/80"
                 >
                   <div className="flex items-start gap-4 border-b border-slate-100 p-5">
                     <span
@@ -138,12 +206,14 @@ export function GradesBoard({
                         {subject.teacher_name || "Sem professor indicado"}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className={`font-display text-2xl font-semibold tracking-tight ${gradeTone(avg, scale)}`}>
-                        {formatGrade(avg)}
-                      </p>
-                      <p className="text-[11px] text-slate-400">média</p>
-                    </div>
+                    {showGrades && (
+                      <div className="text-right">
+                        <p className={`font-display text-2xl font-semibold tracking-tight ${gradeTone(avg, scale)}`}>
+                          {formatGrade(avg)}
+                        </p>
+                        <p className="text-[11px] text-slate-400">média</p>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditingSubject(subject)}
@@ -155,38 +225,67 @@ export function GradesBoard({
                   </div>
 
                   {list.length === 0 ? (
-                    <p className="px-5 py-6 text-sm text-slate-500">Ainda sem avaliações.</p>
+                    <p className="px-5 py-6 text-sm text-slate-500">Ainda sem testes ou exames marcados.</p>
                   ) : (
                     <ul className="divide-y divide-slate-100">
                       {list.map((a) => {
                         const value = a.grade ? normalize(a.grade.score, a.grade.max_score, scale) : null;
-                        const type = isKeyOf(ASSESSMENT_TYPES, a.assessment_type)
-                          ? ASSESSMENT_TYPES[a.assessment_type]
-                          : a.assessment_type;
+                        const type = isKeyOf(ASSESSMENT_TYPES, a.assessment_type) ? ASSESSMENT_TYPES[a.assessment_type] : a.assessment_type;
+                        const days = a.assessment_date ? daysUntil(a.assessment_date, todayKey) : null;
+                        const soon = days !== null && days >= 0 && days <= 3;
+                        const past = days !== null && days < 0;
                         return (
                           <li key={a.id}>
                             <button
                               type="button"
                               onClick={() => setAssessmentDraft({ subjectId: subject.id, assessment: a })}
-                              className="flex w-full items-center gap-4 px-5 py-3 text-left transition hover:bg-slate-50"
+                              className={`flex w-full items-center gap-4 px-5 py-3 text-left transition hover:bg-slate-50 ${past && !showGrades ? "opacity-60" : ""}`}
                             >
+                              {/* Data em destaque */}
+                              <span
+                                className={`flex w-12 shrink-0 flex-col items-center rounded-lg py-1.5 ${
+                                  soon ? "bg-eletrico text-white" : "bg-nevoa text-noite"
+                                }`}
+                                aria-hidden
+                              >
+                                {a.assessment_date ? (
+                                  <>
+                                    <span className={`text-[10px] font-semibold uppercase ${soon ? "text-white/80" : "text-slate-500"}`}>
+                                      {formatKeyWeekday(a.assessment_date).slice(0, 3)}
+                                    </span>
+                                    <span className="font-display text-base font-semibold leading-tight">{Number(a.assessment_date.slice(8))}</span>
+                                  </>
+                                ) : (
+                                  <span className="py-1.5 text-[10px] font-medium text-slate-400">s/ data</span>
+                                )}
+                              </span>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium">{a.title}</p>
                                 <p className="mt-0.5 text-xs text-slate-500">
-                                  {[type, a.assessment_date && formatKeyDayMonth(a.assessment_date), `peso ${formatGrade(a.weight, 0)}`]
+                                  {[type, a.assessment_date && formatKeyDayMonth(a.assessment_date), showGrades && `peso ${formatGrade(a.weight, 0)}`]
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </p>
                               </div>
-                              {a.grade ? (
-                                <span className={`text-sm font-semibold tabular-nums ${gradeTone(value, scale)}`}>
-                                  {formatGrade(a.grade.score)}
-                                  <span className="font-normal text-slate-400">/{formatGrade(a.grade.max_score, 0)}</span>
-                                </span>
+                              {showGrades ? (
+                                a.grade ? (
+                                  <span className={`text-sm font-semibold tabular-nums ${gradeTone(value, scale)}`}>
+                                    {formatGrade(a.grade.score)}
+                                    <span className="font-normal text-slate-400">/{formatGrade(a.grade.max_score, 0)}</span>
+                                  </span>
+                                ) : (
+                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Sem nota</span>
+                                )
                               ) : (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                                  Sem nota
-                                </span>
+                                days !== null && (
+                                  <span
+                                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                                      soon ? "bg-aurora-50 text-eletrico" : past ? "bg-slate-100 text-slate-400" : "bg-slate-100 text-slate-600"
+                                    }`}
+                                  >
+                                    {whenLabel(days)}
+                                  </span>
+                                )
                               )}
                             </button>
                           </li>
@@ -201,7 +300,7 @@ export function GradesBoard({
                       onClick={() => setAssessmentDraft({ subjectId: subject.id, assessment: null })}
                       className={`${buttonStyles.ghost} text-eletrico hover:text-eletrico-escuro`}
                     >
-                      <Icon name="plus" size={16} /> Adicionar avaliação
+                      <Icon name="plus" size={16} /> Adicionar teste ou exame
                     </button>
                   </div>
                 </section>
@@ -209,22 +308,25 @@ export function GradesBoard({
             })}
           </div>
 
-          <p className="text-xs text-slate-500">
-            A média de cada disciplina é ponderada pelo peso das avaliações já classificadas, na escala de 0 a {scale}.
-          </p>
+          {showGrades && (
+            <p className="text-xs text-slate-500">
+              A média de cada disciplina é ponderada pelo peso das avaliações já com nota, na escala de 0 a {scale}.
+            </p>
+          )}
         </>
       )}
 
       <SubjectModal
-        key={editingSubject === "new" ? "new" : editingSubject?.id ?? "closed"}
+        key={editingSubject === "new" ? "subject-new" : editingSubject?.id ?? "subject-closed"}
         subject={editingSubject}
         onClose={() => setEditingSubject(null)}
       />
       <AssessmentModal
-        key={assessmentDraft ? assessmentDraft.assessment?.id ?? `new-${assessmentDraft.subjectId}` : "closed"}
+        key={assessmentDraft ? assessmentDraft.assessment?.id ?? `assessment-new-${assessmentDraft.subjectId}` : "assessment-closed"}
         draft={assessmentDraft}
         subjects={subjects}
         scale={scale}
+        showGrades={showGrades}
         onClose={() => setAssessmentDraft(null)}
       />
     </>
@@ -322,11 +424,14 @@ function AssessmentModal({
   draft,
   subjects,
   scale,
+  showGrades,
   onClose,
 }: {
   draft: AssessmentDraft | null;
   subjects: Subject[];
   scale: number;
+  /** Com as notas escondidas, o peso e a nota ficam num bloco opcional fechado. */
+  showGrades: boolean;
   onClose: () => void;
 }) {
   const existing = draft?.assessment ?? null;
@@ -340,6 +445,7 @@ function AssessmentModal({
   const [score, setScore] = useState(existing?.grade ? String(existing.grade.score) : "");
   const [maxScore, setMaxScore] = useState(String(existing?.grade?.max_score ?? scale));
   const [feedback, setFeedback] = useState(existing?.grade?.feedback ?? "");
+  const [gradeOpen, setGradeOpen] = useState(showGrades || Boolean(existing?.grade));
   const save = useAction();
   const remove = useAction();
 
@@ -371,7 +477,7 @@ function AssessmentModal({
     <Modal
       open={draft !== null}
       onClose={onClose}
-      title={existing ? "Editar avaliação" : "Nova avaliação"}
+      title={existing ? "Editar teste ou exame" : "Novo teste ou exame"}
       description={subject ? subject.name : undefined}
       footer={
         <>
@@ -423,16 +529,23 @@ function AssessmentModal({
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Data" htmlFor="as-date">
-            <Input id="as-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="Peso" htmlFor="as-weight" hint="Ex.: 1, 2 ou 40 (%)">
+        <Field label="Data" htmlFor="as-date" hint="A AULORA AI usa esta data para planear o teu estudo.">
+          <Input id="as-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+
+        {!gradeOpen ? (
+          <button
+            type="button"
+            onClick={() => setGradeOpen(true)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-eletrico hover:underline"
+          >
+            <Icon name="plus" size={14} /> Registar nota e peso (opcional)
+          </button>
+        ) : (
+        <div className="rounded-xl bg-nevoa p-4">
+          <Field label="Peso" htmlFor="as-weight" hint="Ex.: 1, 2 ou 40 (%). Só conta para a média." className="mb-3">
             <Input id="as-weight" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
           </Field>
-        </div>
-
-        <div className="rounded-xl bg-nevoa p-4">
           <p className="text-sm font-medium">Nota</p>
           <p className="mt-0.5 text-xs text-slate-500">Deixa em branco se ainda não tens a nota.</p>
           <div className="mt-3 flex items-end gap-3">
@@ -462,6 +575,7 @@ function AssessmentModal({
             </Field>
           )}
         </div>
+        )}
       </form>
     </Modal>
   );

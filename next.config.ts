@@ -61,6 +61,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // "Notas" passou a "Disciplinas": o endereço antigo continua a funcionar.
+  async redirects() {
+    return [{ source: "/dashboard/grades", destination: "/dashboard/subjects", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -1,6 +1,8 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { formatLongDate } from "@/lib/academic/format";
@@ -25,6 +27,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 // A sessão é lida aqui, dentro do <Suspense>, e validada no servidor (getUser).
 async function DashboardFrame({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
+
+  // Configuração inicial: quem ainda não a fez e não tem disciplinas vai para o onboarding.
+  // (Quem já tinha disciplinas antes de o onboarding existir entra normalmente.)
+  if (!user.preview && !user.onboarded) {
+    const supabase = await createClient();
+    const { count } = await supabase.from("subjects").select("id", { count: "exact", head: true });
+    if (!count) redirect("/onboarding");
+  }
   // A data de hoje calcula-se só no pedido, nunca no prerender.
   await connection();
   const todayLabel = formatLongDate(new Date());

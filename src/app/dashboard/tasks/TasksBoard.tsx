@@ -388,8 +388,8 @@ function TaskFormModal({
           {subjects.length === 0 && (
             <p className="mt-1.5 text-xs text-slate-500">
               Ainda não tens disciplinas.{" "}
-              <Link href="/dashboard/grades" className="font-medium text-eletrico hover:underline">
-                Adiciona-as em Notas
+              <Link href="/dashboard/subjects" className="font-medium text-eletrico hover:underline">
+                Adiciona-as em Disciplinas
               </Link>
               .
             </p>

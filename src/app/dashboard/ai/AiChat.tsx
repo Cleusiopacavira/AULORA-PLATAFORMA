@@ -18,7 +18,7 @@ const MAX_CHARS = 6000;
 const SUGGESTIONS = [
   { icon: "calendar" as const, text: "Cria-me um plano de estudo para esta semana" },
   { icon: "tasks" as const, text: "Que tarefas devo fazer primeiro?" },
-  { icon: "chart" as const, text: "Como estão as minhas notas e onde devo melhorar?" },
+  { icon: "chart" as const, text: "Quando são os meus próximos testes e como me preparo?" },
   { icon: "book" as const, text: "Explica-me derivadas com um exemplo simples" },
 ];
 
@@ -301,7 +301,7 @@ export function AiChat({
               <h1 className="truncate text-base font-semibold leading-tight">
                 {conversations.find((c) => c.id === conversationId)?.title ?? "Nova conversa"}
               </h1>
-              <p className="truncate text-xs text-slate-500">Conhece as tuas disciplinas, notas, tarefas e agenda</p>
+              <p className="truncate text-xs text-slate-500">Conhece as tuas disciplinas, testes, tarefas e agenda</p>
             </div>
           </div>
           {!empty && (

@@ -13,6 +13,8 @@ export type CurrentUser = {
   createdAt: string | null;
   /** true quando é o utilizador de demonstração do modo de pré-visualização (só dev). */
   preview: boolean;
+  /** Já concluiu a configuração inicial (instituição e disciplinas). */
+  onboarded: boolean;
 };
 
 /**
@@ -43,5 +45,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     emailConfirmed: Boolean(user.email_confirmed_at),
     createdAt: user.created_at ?? null,
     preview: false,
+    onboarded: user.user_metadata?.onboarded === true,
   };
 });

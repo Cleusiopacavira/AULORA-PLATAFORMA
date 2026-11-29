@@ -2,9 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { getAssessments, getEvents, getGradingScale, getSubjects, getTasks } from "@/lib/academic/queries";
+import { getAssessments, getEvents, getSubjects, getTasks } from "@/lib/academic/queries";
 import { addDays, dayKey, dueLabel, formatKeyDayMonth, formatKeyWeekday, formatTime, keyToDate, startOfWeek } from "@/lib/academic/format";
-import { formatGrade, overallAverage, subjectAverage } from "@/lib/academic/grades";
 import { SYMBOL_PATHS } from "@/components/ui/Logo";
 
 function getGreeting() {
@@ -88,12 +87,11 @@ export default async function DashboardPage() {
   // Luanda é UTC+1 todo o ano.
   const isoAt = (key: string) => new Date(`${key}T00:00:00+01:00`).toISOString();
 
-  const [tasks, subjects, assessments, weekEvents, scale] = await Promise.all([
+  const [tasks, subjects, assessments, weekEvents] = await Promise.all([
     getTasks(),
     getSubjects(),
     getAssessments(),
     getEvents(isoAt(weekStart), isoAt(addDays(weekStart, 7))),
-    getGradingScale(),
   ]);
 
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
@@ -106,12 +104,11 @@ export default async function DashboardPage() {
     .slice(0, 6);
   const dueThisWeek = upcoming.filter((t) => dayKey(t.due_date!) >= todayKey).length;
   const todayEvents = weekEvents.filter((e) => dayKey(e.start_at) === todayKey);
-  const overall = overallAverage(
-    subjects.map((s) => subjectAverage(assessments.filter((a) => a.subject_id === s.id), scale))
-  );
-  const nextAssessment = assessments
+  const futureAssessments = assessments
     .filter((a) => a.assessment_date && a.assessment_date >= todayKey && !a.grade)
-    .sort((x, y) => x.assessment_date!.localeCompare(y.assessment_date!))[0];
+    .sort((x, y) => x.assessment_date!.localeCompare(y.assessment_date!));
+  const nextAssessment = futureAssessments[0];
+  const upcomingAssessments = futureAssessments.length;
   const daysTo = (key: string) => Math.round((keyToDate(key).getTime() - keyToDate(todayKey).getTime()) / 86_400_000);
 
   // Resumo do dia em linguagem natural, só com dados reais.
@@ -176,12 +173,11 @@ export default async function DashboardPage() {
           tone={overdue.length ? "alert" : "default"}
         />
         <StatCard
-          href="/dashboard/grades"
-          icon="chart"
-          label="Média geral"
-          value={formatGrade(overall)}
-          suffix={`/${scale}`}
-          detail={subjects.length ? plural(subjects.length, "disciplina", "disciplinas") : "Adiciona disciplinas"}
+          href="/dashboard/subjects"
+          icon="book"
+          label="Disciplinas"
+          value={String(subjects.length)}
+          detail={upcomingAssessments ? plural(upcomingAssessments, "teste/exame marcado", "testes/exames marcados") : "Sem testes marcados"}
         />
         <StatCard
           href="/dashboard/planner"
@@ -191,7 +187,7 @@ export default async function DashboardPage() {
           detail={todayEvents.length === 1 ? "evento na agenda" : "eventos na agenda"}
         />
         <StatCard
-          href="/dashboard/grades"
+          href="/dashboard/subjects"
           icon="clock"
           label="Próxima avaliação"
           value={nextAssessment ? String(daysTo(nextAssessment.assessment_date!)) : "—"}

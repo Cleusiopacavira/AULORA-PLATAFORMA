@@ -26,10 +26,10 @@ export const APP_MODULES: AppModule[] = [
     color: "bg-aurora-50 text-eletrico",
   },
   {
-    name: "Notas",
-    href: "/dashboard/grades",
-    description: "Controla as tuas notas e médias.",
-    icon: "chart",
+    name: "Disciplinas",
+    href: "/dashboard/subjects",
+    description: "As tuas disciplinas e as datas de testes e exames.",
+    icon: "book",
     color: "bg-aurora-50 text-eletrico",
   },
   {
