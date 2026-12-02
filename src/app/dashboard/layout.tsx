@@ -11,6 +11,15 @@ import { SuspendedScreen } from "@/components/dashboard/SuspendedScreen";
 import { MaintenanceScreen } from "@/components/dashboard/MaintenanceScreen";
 import { getAppSettings } from "@/lib/settings";
 
+async function touchActivity() {
+  try {
+    const supabase = await createClient();
+    await supabase.rpc("touch_activity");
+  } catch {
+    /* sem registo */
+  }
+}
+
 export const metadata: Metadata = {
   title: "Dashboard",
   robots: { index: false, follow: false },
@@ -42,6 +51,8 @@ async function DashboardFrame({ children }: { children: ReactNode }) {
   const [notices, settings] = await Promise.all([
     user.preview ? Promise.resolve({ isAdmin: true, suspension: null, announcements: [] }) : getStudentNotices(),
     getAppSettings(),
+    // Um registo por dia de uso (estatísticas de retenção no painel de admin). Nunca bloqueia.
+    user.preview ? null : touchActivity(),
   ]);
 
   if (notices.suspension !== null) return <SuspendedScreen reason={notices.suspension} />;

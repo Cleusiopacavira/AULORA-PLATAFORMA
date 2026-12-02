@@ -27,6 +27,30 @@ export function adaptMessages(
   return [merged, ...messages.filter((m) => !isSystem(m))];
 }
 
+type RpcCapable = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<unknown> };
+export type AiRoute = "chat" | "plan" | "flashcards" | "kamba" | "kamba_chat";
+
+/**
+ * Regista um pedido à AI (fornecedor, modelo, ok/erro, tempo) para o painel de admin.
+ * Nunca guarda o conteúdo e nunca falha: se o registo não existir ou der erro, segue em frente.
+ */
+export async function logAiRequest(supabase: RpcCapable, route: AiRoute, provider: AiProvider, ok: boolean, ms: number, error?: unknown) {
+  try {
+    const message =
+      error instanceof OpenAI.APIError ? `${error.status ?? ""} ${error.message}`.trim() : error instanceof Error ? error.message : error ? String(error) : null;
+    await supabase.rpc("log_ai_request", {
+      p_route: route,
+      p_provider: provider.id,
+      p_model: provider.model,
+      p_ok: ok,
+      p_ms: Math.max(0, Math.round(ms)),
+      p_error: message ? message.slice(0, 300) : null,
+    });
+  } catch {
+    /* sem registo */
+  }
+}
+
 export function logProviderError(provider: AiProvider, error: unknown) {
   const tag = `[AULORA AI] ${provider.label} (${provider.model})`;
   if (error instanceof OpenAI.APIError) {

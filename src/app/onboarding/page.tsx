@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { createClient } from "@/lib/supabase/server";
 import { OnboardingFlow } from "./OnboardingFlow";
+import { INSTITUTIONS, SUBJECT_SUGGESTIONS } from "./constants";
+import { getAppSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Configurar a tua conta",
@@ -35,12 +37,15 @@ async function Onboarding() {
     subjects = (subs.data ?? []).map((s) => String(s.name));
   }
 
+  const { catalog } = await getAppSettings();
   return (
     <OnboardingFlow
       firstName={user.displayName.split(" ")[0] || "Estudante"}
       preview={user.preview}
       initialInstitution={institution}
       existingSubjects={subjects}
+      institutions={catalog.institutions ?? INSTITUTIONS}
+      subjectSuggestions={catalog.subjects ?? SUBJECT_SUGGESTIONS}
     />
   );
 }

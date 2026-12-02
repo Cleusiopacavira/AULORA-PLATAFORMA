@@ -5,7 +5,7 @@ import { isDevPreview } from "@/lib/dev-preview";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookies";
 
 /** Áreas que exigem sessão. Qualquer subcaminho é protegido. */
-const PRIVATE_PREFIXES = ["/dashboard", "/admin", "/onboarding"];
+const PRIVATE_PREFIXES = ["/dashboard", "/admin", "/admin-2fa", "/onboarding"];
 
 /** Páginas que fazem sentido apenas para visitantes sem sessão. */
 const GUEST_ONLY_PATHS = ["/login", "/register", "/forgot-password"];

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { AI_REASONING_EFFORT, getAiProviders } from "@/lib/ai/config";
-import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError, logAiRequest } from "@/lib/ai/providers";
 import { PLAN_LIMITS, parsePlanJson, sanitizePlanItems, type PlanItem } from "@/lib/ai/plan";
 import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
 import { isSuspended } from "@/lib/admin/student";
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   if (typeof text !== "string" || !text.trim()) return jsonError(400, "Pedido inválido.");
   const plan = text.trim().slice(0, PLAN_LIMITS.maxTextChars);
 
-  const providers = getAiProviders();
+  const providers = getAiProviders((await getAppSettings()).aiChain.text);
   if (!providers.length) return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
   const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
@@ -76,6 +76,7 @@ export async function POST(request: Request) {
   const context = `Calendário (fuso de Luanda):\n${calendar}\n\nDisciplinas do estudante:\n${subjectList}`;
 
   for (const provider of providers) {
+        const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
       const params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
@@ -88,15 +89,17 @@ export async function POST(request: Request) {
         ]),
         ...(provider.openaiExtras
           ? { reasoning_effort: AI_REASONING_EFFORT, max_completion_tokens: 6000, safety_identifier: auth.user.id }
-          : { max_tokens: 6000, temperature: 0 }),
+          : { max_tokens: 6000, temperature: 0 , ...provider.extra }),
       };
       const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
       const content = completion.choices[0]?.message?.content ?? "";
       const items: PlanItem[] = sanitizePlanItems(parsePlanJson(content), todayKey, subjectIds);
+      await logAiRequest(supabase, "plan", provider, true, Date.now() - t0);
       return Response.json({ items, subjects: subjects ?? [] }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
+            await logAiRequest(supabase, "plan", provider, false, Date.now() - t0, error);
     }
   }
 

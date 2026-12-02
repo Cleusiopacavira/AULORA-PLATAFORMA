@@ -83,3 +83,70 @@ export async function listSharedNotes(search: string, limit = 30, offset = 0): P
   const { data, error } = await supabase.rpc("admin_list_shared", { p_search: search || null, p_limit: limit, p_offset: offset });
   return error ? fail(error) : { data: (data ?? []) as SharedNote[], error: null };
 }
+
+/* ---------------- Saúde da AI, retenção e admins (SQL 15) ---------------- */
+
+export type AiHealthRow = {
+  provider: string;
+  model: string;
+  total: number;
+  ok: number;
+  failed: number;
+  avg_ms: number | null;
+  p95_ms: number | null;
+  last_ok_at: string | null;
+  last_error_at: string | null;
+  last_error: string | null;
+};
+export type AiDay = { day: string; ok: number; failed: number };
+
+export type Retention = {
+  dau: number;
+  wau: number;
+  mau: number;
+  tracked_since: string | null;
+  daily: DayCount[];
+  cohorts: { week: string; users: number; w1: number; w2: number; w3: number; w4: number }[];
+  institutions: { name: string; value: number }[];
+  modules_30d: Record<"kamba" | "review" | "ai" | "mochila" | "tasks", number>;
+};
+
+export type AdminListRow = { user_id: string; email: string; role: string; last_sign_in_at: string | null; has_2fa: boolean; added_at: string };
+
+export async function getAiHealth(hours = 24): Promise<AdminResult<AiHealthRow[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_ai_health", { p_hours: hours });
+  if (error) return fail(error);
+  return {
+    data: ((data ?? []) as AiHealthRow[]).map((r) => ({ ...r, total: Number(r.total), ok: Number(r.ok), failed: Number(r.failed) })),
+    error: null,
+  };
+}
+
+export async function getAiByDay(days = 14): Promise<AdminResult<AiDay[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_ai_by_day", { p_days: days });
+  if (error) return fail(error);
+  return { data: ((data ?? []) as AiDay[]).map((d) => ({ day: String(d.day).slice(0, 10), ok: Number(d.ok), failed: Number(d.failed) })), error: null };
+}
+
+export async function getRetention(): Promise<AdminResult<Retention>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_retention");
+  if (error) return fail(error);
+  const r = data as Retention;
+  return {
+    data: {
+      ...r,
+      daily: (r.daily ?? []).map((d) => ({ day: String(d.day).slice(0, 10), value: Number(d.value) })),
+      cohorts: (r.cohorts ?? []).map((c) => ({ ...c, week: String(c.week).slice(0, 10) })),
+    },
+    error: null,
+  };
+}
+
+export async function listAdmins(): Promise<AdminResult<AdminListRow[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_list_admins");
+  return error ? fail(error) : { data: (data ?? []) as AdminListRow[], error: null };
+}

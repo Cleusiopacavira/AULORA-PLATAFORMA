@@ -5,6 +5,7 @@ import { getSubjects } from "@/lib/academic/queries";
 import { kindOfMime } from "@/lib/mochila/files";
 import { signedUrls } from "@/lib/mochila/storage";
 import { MochilaBoard, type Material } from "./MochilaBoard";
+import { getAppSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Mochila" };
 
@@ -22,7 +23,7 @@ export default async function MochilaPage() {
   }
 
   const supabase = await createClient();
-  const [list, subjects] = await Promise.all([
+  const [list, subjects, settings] = await Promise.all([
     supabase
       .from("materials")
       .select("*") // inclui storage_backend (SQL 11) quando existir
@@ -30,6 +31,7 @@ export default async function MochilaPage() {
       .order("created_at", { ascending: false })
       .limit(1000),
     getSubjects(),
+    getAppSettings(),
   ]);
 
   const rows = list.data ?? [];
@@ -57,6 +59,7 @@ export default async function MochilaPage() {
       subjects={subjects.map((s) => ({ id: s.id, name: s.name, color: s.color }))}
       available={!list.error}
       preview={false}
+      quotaBytes={settings.limits.mochilaQuotaMb * 1024 * 1024}
     />
   );
 }

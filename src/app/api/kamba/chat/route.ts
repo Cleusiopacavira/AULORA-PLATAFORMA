@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { AI_REASONING_EFFORT, getAiProviders, type AiProvider } from "@/lib/ai/config";
-import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { aiClient, aiQuotaExceeded, logProviderError, logAiRequest } from "@/lib/ai/providers";
 import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     return jsonError(429, "Esta conversa já vai longa. Tira uma nova foto ou começa uma nova explicação.");
   }
 
-  const providers = getAiProviders();
+  const providers = getAiProviders((await getAppSettings()).aiChain.text);
   if (!providers.length) return jsonError(503, "O Kamba ainda não está configurado neste servidor.");
   const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
@@ -113,6 +113,7 @@ export async function POST(request: Request) {
       const send = (t: string) => controller.enqueue(encoder.encode(t));
       try {
         for (const provider of providers) {
+        const t0 = Date.now();
           let sentAny = false;
           try {
             const finish = await streamFrom(provider, system, turns, userId, request.signal, (t) => {
@@ -122,10 +123,12 @@ export async function POST(request: Request) {
             });
             if (!sentAny) throw new Error("resposta vazia");
             if (finish === "length") send("\n\n_(Resposta interrompida. Pede-me para continuar.)_");
+            await logAiRequest(supabase, "kamba_chat", provider, true, Date.now() - t0);
             return;
           } catch (error) {
             if (request.signal.aborted) return;
             logProviderError(provider, error);
+            await logAiRequest(supabase, "kamba_chat", provider, false, Date.now() - t0, error);
             if (sentAny) {
               send("\n\n⚠ Ligação interrompida. Tenta novamente.");
               return;

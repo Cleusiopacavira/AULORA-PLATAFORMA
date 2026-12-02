@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { getVisionProviders } from "@/lib/ai/config";
-import { aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { aiClient, aiQuotaExceeded, logProviderError, logAiRequest } from "@/lib/ai/providers";
 import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
 import { KAMBA_LIMITS, sanitizeKamba } from "@/lib/kamba/result";
 import { isSuspended } from "@/lib/admin/student";
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const { data: subjects } = await supabase.from("subjects").select("id, name").order("name");
   let subjectId = typeof body.subjectId === "string" && (subjects ?? []).some((s) => s.id === body.subjectId) ? body.subjectId : null;
 
-  const providers = getVisionProviders();
+  const providers = getVisionProviders((await getAppSettings()).aiChain.vision);
   if (!providers.length) return jsonError(503, "O Kamba ainda não está configurado neste servidor.");
   const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
@@ -74,6 +74,14 @@ export async function POST(request: Request) {
   if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
     return jsonError(429, "Atingiste o limite de pedidos à AULORA AI por hora. Tenta novamente mais tarde.");
+  }
+  // Limite diário de fotos (Painel admin → Configuração; 0 = sem limite).
+  if (settings.limits.kambaPerDay > 0) {
+    const todayStart = new Date(`${dayKey(new Date())}T00:00:00+01:00`).toISOString();
+    const { count } = await supabase.from("kamba_notes").select("id", { count: "exact", head: true }).gte("created_at", todayStart);
+    if ((count ?? 0) >= settings.limits.kambaPerDay) {
+      return jsonError(429, `Chegaste ao limite de ${settings.limits.kambaPerDay} fotos por dia. Amanhã há mais!`);
+    }
   }
 
   const todayKey = dayKey(new Date());
@@ -91,6 +99,7 @@ export async function POST(request: Request) {
     .join("\n\n");
 
   for (const provider of providers) {
+        const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
       const params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
@@ -109,7 +118,7 @@ export async function POST(request: Request) {
         ],
         ...(provider.openaiExtras
           ? { reasoning_effort: "low", max_completion_tokens: 6000, safety_identifier: auth.user.id }
-          : { max_tokens: 6000, temperature: 0.3 }),
+          : { max_tokens: 6000, temperature: 0.3 , ...provider.extra }),
       };
       const started = Date.now();
       const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
@@ -120,6 +129,7 @@ export async function POST(request: Request) {
         `[AULORA kamba] ${provider.label} (${provider.model}) ${Date.now() - started} ms, fim=${completion.choices[0]?.finish_reason}, ${raw.length} car., ${completion.usage?.completion_tokens ?? "?"} tokens`
       );
       if (!result) throw new Error(`resposta sem JSON válido (fim=${completion.choices[0]?.finish_reason}, ${raw.length} car.)`);
+      await logAiRequest(supabase, "kamba", provider, true, Date.now() - t0);
       if (!result.legible) return jsonError(422, result.explanation || "Não consegui ler a foto. Tenta com mais luz e mais perto.");
 
       // Disciplina: a escolhida, ou a que o Kamba reconheceu (se o estudante a tiver).
@@ -150,6 +160,7 @@ export async function POST(request: Request) {
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
+            await logAiRequest(supabase, "kamba", provider, false, Date.now() - t0, error);
     }
   }
   return jsonError(503, "O Kamba não conseguiu ler a foto agora. Tenta novamente daqui a pouco.");

@@ -18,7 +18,7 @@ create table if not exists public.ai_requests (
   created_at  timestamptz not null default now(),
   user_id     uuid default auth.uid() references auth.users(id) on delete set null,
   route       text not null check (route in ('chat', 'plan', 'flashcards', 'kamba', 'kamba_chat')),
-  provider    text not null check (provider in ('groq', 'gemini', 'openrouter', 'openai')),
+  provider    text not null check (provider in ('groq', 'gemini', 'openrouter', 'openai', 'deploy')),
   model       text not null check (char_length(model) <= 120),
   ok          boolean not null,
   ms          integer not null check (ms between 0 and 600000),
@@ -219,7 +219,7 @@ returns boolean language sql immutable set search_path = '' as $$
      and not exists (
        select 1 from jsonb_array_elements(p) e
        where jsonb_typeof(e) <> 'object'
-          or coalesce(e ->> 'provider', '') not in ('groq', 'gemini', 'openrouter', 'openai')
+          or coalesce(e ->> 'provider', '') not in ('groq', 'gemini', 'openrouter', 'openai', 'deploy')
           or coalesce(e ->> 'model', '') !~ '^[A-Za-z0-9._:/-]{2,100}$'
           or coalesce(jsonb_typeof(e -> 'enabled'), '') <> 'boolean'
      )

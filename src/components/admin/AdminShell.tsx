@@ -10,10 +10,14 @@ import { ROLE_LABEL, type AdminRole } from "@/lib/admin/types";
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin", label: "Visão geral", icon: "dashboard" },
   { href: "/admin/users", label: "Utilizadores", icon: "user" },
-  { href: "/admin/modules", label: "Módulos", icon: "sparkles" },
+  { href: "/admin/retention", label: "Retenção", icon: "trendingUp" },
+  { href: "/admin/modules", label: "Módulos", icon: "cards" },
+  { href: "/admin/ai", label: "Saúde da AI", icon: "sparkles" },
   { href: "/admin/support", label: "Suporte", icon: "message" },
   { href: "/admin/announcements", label: "Anúncios", icon: "bell" },
-  { href: "/admin/audit", label: "Auditoria", icon: "shield" },
+  { href: "/admin/audit", label: "Auditoria", icon: "eye" },
+  { href: "/admin/security", label: "Segurança", icon: "shield" },
+  { href: "/admin/config", label: "Configuração", icon: "dashboard" },
   { href: "/admin/settings", label: "Definições", icon: "settings" },
 ];
 

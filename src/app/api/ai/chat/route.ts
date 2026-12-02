@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { buildAcademicContext } from "@/lib/ai/context";
 import { AI_LIMITS, AI_REASONING_EFFORT, AI_SYSTEM_PROMPT, getAiProviders, type AiProvider } from "@/lib/ai/config";
-import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError, logAiRequest } from "@/lib/ai/providers";
 import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
   if (!history) return jsonError(400, "Pedido inválido.");
 
   // 3) Pelo menos um fornecedor configurado
-  const providers = getAiProviders();
+  const providers = getAiProviders((await getAppSettings()).aiChain.text);
   if (!providers.length) {
     console.error("[AULORA AI] Nenhuma chave configurada (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY ou OPENAI_API_KEY).");
     return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
@@ -145,6 +145,7 @@ export async function POST(request: Request) {
       const send = (text: string) => controller.enqueue(encoder.encode(text));
       try {
         for (const provider of providers) {
+        const t0 = Date.now();
           let sentAny = false;
           try {
             const finishReason = await streamFrom(provider, history, context, userId, request.signal, (t) => {
@@ -158,10 +159,12 @@ export async function POST(request: Request) {
             } else if (finishReason === "length") {
               send("\n\n_(Resposta interrompida por ser demasiado longa. Pede-me para continuar.)_");
             }
+            await logAiRequest(supabase, "chat", provider, true, Date.now() - t0);
             return;
           } catch (error) {
             if (request.signal.aborted) return; // O estudante parou a resposta.
             logProviderError(provider, error);
+            await logAiRequest(supabase, "chat", provider, false, Date.now() - t0, error);
             if (sentAny) {
               send("\n\n⚠ Ligação interrompida. Tenta novamente.");
               return;

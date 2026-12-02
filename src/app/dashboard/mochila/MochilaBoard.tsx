@@ -31,7 +31,19 @@ const KIND_STYLE: Record<FileKind, { bg: string; fg: string; tag: string }> = {
 };
 const dateFmt = new Intl.DateTimeFormat("pt-PT", { timeZone: "Africa/Luanda", day: "numeric", month: "short", year: "numeric" });
 
-export function MochilaBoard({ materials, subjects, available, preview }: { materials: Material[]; subjects: Subject[]; available: boolean; preview: boolean }) {
+export function MochilaBoard({
+  materials,
+  subjects,
+  available,
+  preview,
+  quotaBytes = MOCHILA.quotaBytes,
+}: {
+  materials: Material[];
+  subjects: Subject[];
+  available: boolean;
+  preview: boolean;
+  quotaBytes?: number;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<string>("all"); // all | none | <subject id>
@@ -43,7 +55,7 @@ export function MochilaBoard({ materials, subjects, available, preview }: { mate
   const [openError, setOpenError] = useState("");
   const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
   const used = materials.reduce((s, m) => s + m.size_bytes, 0);
-  const usedPct = Math.min(100, (used / MOCHILA.quotaBytes) * 100);
+  const usedPct = Math.min(100, (used / quotaBytes) * 100);
   const busy = uploads.some((u) => u.status === "uploading");
 
   const shown = materials.filter((m) => {
@@ -172,7 +184,7 @@ export function MochilaBoard({ materials, subjects, available, preview }: { mate
         <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
           <p className="text-sm font-medium text-slate-500">Espaço usado</p>
           <p className="mt-3 font-display text-2xl font-semibold">
-            {formatBytes(used)} <span className="text-sm font-medium text-slate-400">de {formatBytes(MOCHILA.quotaBytes)}</span>
+            {formatBytes(used)} <span className="text-sm font-medium text-slate-400">de {formatBytes(quotaBytes)}</span>
           </p>
           <div className="mt-3 h-2 rounded-full bg-nevoa" aria-hidden>
             <div className={`h-2 rounded-full transition-all ${usedPct > 90 ? "bg-red-500" : usedPct > 70 ? "bg-amber-500" : "bg-eletrico"}`} style={{ width: `${Math.max(usedPct, used ? 2 : 0)}%` }} />

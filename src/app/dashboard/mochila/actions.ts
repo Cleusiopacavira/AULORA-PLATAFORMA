@@ -39,7 +39,9 @@ export async function prepareUpload(input: { name: string; size: number; subject
 > {
   const ctx = await authed();
   if (!ctx) return NOT_AUTHED;
-  if (!(await getAppSettings()).modules.mochila) return fail("A Mochila está temporariamente desligada.");
+  const settings = await getAppSettings();
+  if (!settings.modules.mochila) return fail("A Mochila está temporariamente desligada.");
+  const quotaBytes = settings.limits.mochilaQuotaMb * 1024 * 1024;
 
   const name = cleanDisplayName(input.name);
   const type = fileTypeFor(name);
@@ -56,8 +58,8 @@ export async function prepareUpload(input: { name: string; size: number; subject
   for (const o of old ?? []) await dropReservation(ctx, o.id as string);
 
   const used = await usedBytes(ctx);
-  if (used + size > MOCHILA.quotaBytes) {
-    return fail(`A tua Mochila está cheia (${formatBytes(used)} de ${formatBytes(MOCHILA.quotaBytes)}). Apaga ficheiros que já não precisas.`);
+  if (used + size > quotaBytes) {
+    return fail(`A tua Mochila está cheia (${formatBytes(used)} de ${formatBytes(quotaBytes)}). Apaga ficheiros que já não precisas.`);
   }
 
   const path = `${ctx.userId}/${crypto.randomUUID()}-${storageSlug(name)}`;

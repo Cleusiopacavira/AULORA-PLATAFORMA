@@ -4,11 +4,15 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import { getAdminRole } from "./queries";
+import { createClient } from "@/lib/supabase/server";
+import { getAppSettings } from "@/lib/settings";
 import type { AdminRole } from "./types";
 
 export type AdminAccess =
   | { status: "ok"; role: AdminRole; preview: boolean; email: string; displayName: string }
-  | { status: "setup" };
+  | { status: "setup" }
+  /** Admin, mas falta a verificação em dois passos: "verify" = já tem 2FA, confirma o código; "enroll" = tem de o ativar. */
+  | { status: "mfa"; mode: "verify" | "enroll" };
 
 /**
  * Confirma no servidor que quem pede é admin. Quem não é recebe 404 (o painel nem "existe").
@@ -29,5 +33,14 @@ export const requireAdmin = cache(async (): Promise<AdminAccess> => {
     notFound();
   }
   if (result.error || !result.data) notFound();
+
+  // Verificação em dois passos: quem já a ativou confirma sempre o código em cada sessão;
+  // com a obrigação ligada (Segurança), quem ainda não a tem é enviado para a ativar.
+  const supabase = await createClient();
+  const [{ data: aal }, settings] = await Promise.all([supabase.auth.mfa.getAuthenticatorAssuranceLevel(), getAppSettings()]);
+  if (aal?.currentLevel !== "aal2") {
+    if (aal?.nextLevel === "aal2") return { status: "mfa", mode: "verify" };
+    if (settings.adminRequire2fa) return { status: "mfa", mode: "enroll" };
+  }
   return { status: "ok", role: result.data, preview: false, email: user.email, displayName: user.displayName };
 });

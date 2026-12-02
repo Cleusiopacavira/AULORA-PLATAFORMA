@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 import { AI_REASONING_EFFORT, getAiProviders } from "@/lib/ai/config";
-import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError } from "@/lib/ai/providers";
+import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError, logAiRequest } from "@/lib/ai/providers";
 import { REVIEW_LIMITS, sanitizeCards } from "@/lib/review/cards";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const providers = getAiProviders();
+  const providers = getAiProviders((await getAppSettings()).aiChain.text);
   if (!providers.length) return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
   const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
   const userContent = isNotes ? `Apontamentos do estudante:\n"""\n${source}\n"""` : `Tema: """${source}"""`;
 
   for (const provider of providers) {
+        const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
       const params: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
@@ -91,15 +92,17 @@ export async function POST(request: Request) {
         ]),
         ...(provider.openaiExtras
           ? { reasoning_effort: AI_REASONING_EFFORT, max_completion_tokens: 6000, safety_identifier: auth.user.id }
-          : { max_tokens: 6000, temperature: 0.4 }),
+          : { max_tokens: 6000, temperature: 0.4 , ...provider.extra }),
       };
       const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
       const cards = sanitizeCards(completion.choices[0]?.message?.content ?? "", count);
       if (!cards.length) throw new Error("resposta sem cartões");
+      await logAiRequest(supabase, "flashcards", provider, true, Date.now() - t0);
       return Response.json({ cards }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
+            await logAiRequest(supabase, "flashcards", provider, false, Date.now() - t0, error);
     }
   }
 

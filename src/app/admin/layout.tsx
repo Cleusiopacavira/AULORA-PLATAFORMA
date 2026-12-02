@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/access";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { getTicketCounts } from "@/lib/admin/queries";
@@ -21,6 +22,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 async function AdminFrame({ children }: { children: ReactNode }) {
   const access = await requireAdmin(); // quem não é admin recebe 404
   if (access.status === "setup") return <AdminSetup />;
+  if (access.status === "mfa") redirect(`/admin-2fa${access.mode === "enroll" ? "?ativar=1" : ""}`);
   const [counts, settings] = await Promise.all([access.preview ? { data: { open: 1 } } : getTicketCounts(), getAppSettings()]);
   return (
     <AdminShell

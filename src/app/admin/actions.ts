@@ -29,6 +29,7 @@ function message(error: { code?: string; message?: string }): string {
 
 async function guard(): Promise<ActionResult | null> {
   const access = await requireAdmin();
+  if (access.status === "mfa") return { ok: false, error: "Confirma primeiro a verificação em dois passos." };
   if (access.status !== "ok") return { ok: false, error: "O painel de admin ainda não está configurado." };
   if (access.preview) return PREVIEW;
   return null;
@@ -269,4 +270,60 @@ export async function broadcastPush(input: { title: string; body: string; url: s
   }
   refresh();
   return { ok: true, recipients: Number(data) || 0 };
+}
+
+/* ---------- Configuração sem código (só super admin; validado também na base de dados) ---------- */
+
+export type ConfigInput = {
+  textChain: { provider: string; model: string; enabled: boolean }[] | null;
+  visionChain: { provider: string; model: string; enabled: boolean }[] | null;
+  mochilaQuotaMb: number;
+  kambaPerDay: number;
+  institutions: string;
+  subjects: string;
+};
+
+export async function saveConfig(input: ConfigInput): Promise<ActionResult> {
+  const blocked = await guard();
+  if (blocked) return blocked;
+  const { parseChainList, linesToList } = await import("@/lib/platform-config");
+  const text = input.textChain ? parseChainList(input.textChain) : undefined;
+  const vision = input.visionChain ? parseChainList(input.visionChain) : undefined;
+  if (input.textChain && !text) return { ok: false, error: "A lista de modelos de texto tem entradas inválidas (nome do modelo só com letras, números e . _ : / -)." };
+  if (input.visionChain && !vision) return { ok: false, error: "A lista de modelos de fotos tem entradas inválidas." };
+  if (text && !text.some((e) => e.enabled)) return { ok: false, error: "Deixa pelo menos um modelo de texto ligado." };
+  if (vision && !vision.some((e) => e.enabled)) return { ok: false, error: "Deixa pelo menos um modelo de fotos ligado." };
+  const quota = Math.round(Number(input.mochilaQuotaMb));
+  const perDay = Math.round(Number(input.kambaPerDay));
+  if (!(quota >= 10 && quota <= 2000)) return { ok: false, error: "O espaço da Mochila tem de estar entre 10 e 2000 MB." };
+  if (!(perDay >= 0 && perDay <= 500)) return { ok: false, error: "As fotos por dia têm de estar entre 0 (sem limite) e 500." };
+  const institutions = linesToList(input.institutions ?? "", 150, 120);
+  const subjects = linesToList(input.subjects ?? "", 80, 80);
+
+  const supabase = await createClient();
+  const updates: [string, unknown][] = [
+    ["ai_chain", { ...(text ? { text } : {}), ...(vision ? { vision } : {}) }],
+    ["limits", { mochila_quota_mb: quota, kamba_per_day: perDay }],
+    ["catalog", { ...(institutions.length ? { institutions } : {}), ...(subjects.length ? { subjects } : {}) }],
+  ];
+  for (const [key, value] of updates) {
+    const { error } = await supabase.rpc("admin_set_setting", { p_key: key, p_value: value });
+    if (error) return { ok: false, error: /invalid_key/.test(error.message ?? "") ? "Falta correr o SQL 15 no Supabase." : message(error) };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Liga/desliga a verificação em dois passos obrigatória para os admins. */
+export async function setRequire2fa(required: boolean): Promise<ActionResult> {
+  const blocked = await guard();
+  if (blocked) return blocked;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_setting", { p_key: "admin_require_2fa", p_value: Boolean(required) });
+  if (error) {
+    if (/mfa_required/.test(error.message ?? "")) return { ok: false, error: "Para obrigar o 2FA, entra primeiro com o teu 2FA (ativa-o acima e volta a entrar)." };
+    return { ok: false, error: /invalid_key/.test(error.message ?? "") ? "Falta correr o SQL 15 no Supabase." : message(error) };
+  }
+  refresh();
+  return { ok: true };
 }

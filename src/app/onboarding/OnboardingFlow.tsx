@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { completeOnboarding } from "./actions";
-import { EDUCATION_LEVELS, INSTITUTIONS, SUBJECT_SUGGESTIONS } from "./constants";
+import { EDUCATION_LEVELS } from "./constants";
 import { SUBJECT_COLORS } from "@/lib/academic/constants";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
@@ -16,7 +16,11 @@ export function OnboardingFlow({
   preview,
   initialInstitution,
   existingSubjects,
+  institutions,
+  subjectSuggestions,
 }: {
+  institutions: readonly string[];
+  subjectSuggestions: readonly string[];
   firstName: string;
   preview: boolean;
   initialInstitution: string;
@@ -123,7 +127,7 @@ export function OnboardingFlow({
                   autoFocus
                 />
                 <datalist id="ob-institutions">
-                  {INSTITUTIONS.map((i) => (
+                  {institutions.map((i) => (
                     <option key={i} value={i} />
                   ))}
                 </datalist>
@@ -219,7 +223,7 @@ export function OnboardingFlow({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Sugestões</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {SUBJECT_SUGGESTIONS.filter((s) => !has(s)).map((s) => (
+                  {subjectSuggestions.filter((s) => !has(s)).map((s) => (
                     <button
                       key={s}
                       type="button"

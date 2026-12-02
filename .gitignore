@@ -47,3 +47,6 @@ CHS.txt
 *.key
 secrets*.txt
 credentials*.json
+
+# Definições locais do Claude Code (permissões pessoais)
+.claude/settings.local.json

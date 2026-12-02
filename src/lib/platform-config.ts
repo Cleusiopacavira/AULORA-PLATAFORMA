@@ -3,9 +3,9 @@
  * Só tipos e leitura/validação: usado no servidor e nos formulários do admin.
  */
 
-export type AiProviderId = "groq" | "gemini" | "openrouter" | "openai";
-export const AI_PROVIDER_IDS: AiProviderId[] = ["groq", "gemini", "openrouter", "openai"];
-export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = { groq: "Groq", gemini: "Google Gemini", openrouter: "OpenRouter", openai: "OpenAI" };
+export type AiProviderId = "groq" | "gemini" | "openrouter" | "openai" | "deploy";
+export const AI_PROVIDER_IDS: AiProviderId[] = ["groq", "gemini", "openrouter", "openai", "deploy"];
+export const AI_PROVIDER_LABEL: Record<AiProviderId, string> = { groq: "Groq", gemini: "Google Gemini", openrouter: "OpenRouter", openai: "OpenAI", deploy: "Z.ai GLM (deploy.com)" };
 
 export type ChainEntry = { provider: AiProviderId; model: string; enabled: boolean };
 export type AiChain = { text?: ChainEntry[]; vision?: ChainEntry[] };
