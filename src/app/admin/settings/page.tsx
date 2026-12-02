@@ -1,12 +1,11 @@
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { getAppSettings } from "@/lib/settings";
 import { SettingsForm } from "./SettingsForm";
 
 export const metadata = { title: "Definições" };
 
 export default async function AdminSettingsPage() {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("super");
   const settings = await getAppSettings();
 
   return (

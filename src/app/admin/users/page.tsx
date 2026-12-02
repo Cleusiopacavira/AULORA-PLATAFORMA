@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { listUsers } from "@/lib/admin/queries";
+import { listInstitutions, listUsers2 } from "@/lib/admin/control";
 import { demoUsers } from "@/lib/admin/demo";
-import { USER_FILTERS, type UserFilter } from "@/lib/admin/types";
-import { Card, ErrorState, Pagination, UserBadges, formatDate, initials, number, relativeTime } from "@/components/admin/ui";
+import { USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from "@/lib/admin/types";
+import { Card, ErrorState, PageHeader, Pagination, UserBadges, formatDate, initials, number, relativeTime } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 
 export const metadata = { title: "Utilizadores" };
@@ -12,8 +13,7 @@ export const metadata = { title: "Utilizadores" };
 const PAGE_SIZE = 25;
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("users");
   const sp = await searchParams;
   await connection();
   const now = new Date();
@@ -21,6 +21,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
   const filter: UserFilter = typeof sp.filtro === "string" && sp.filtro in USER_FILTERS ? (sp.filtro as UserFilter) : "all";
   const page = Math.max(1, Number(typeof sp.pagina === "string" ? sp.pagina : 1) || 1);
+  const sort: UserSort = typeof sp.ordem === "string" && sp.ordem in USER_SORTS ? (sp.ordem as UserSort) : "created_desc";
+  const inst = typeof sp.inst === "string" ? sp.inst.slice(0, 150) : "";
+  const advanced = access.controlCenter;
 
   let result;
   if (access.preview) {
@@ -34,10 +37,14 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           (filter === "admins" && u.role) ||
           (filter === "active7" && u.last_sign_in_at))
     );
-    result = { data: all.map((u) => ({ ...u, total_count: all.length })), error: null };
+    result = { data: all.map((u) => ({ ...u, last_active: u.last_sign_in_at?.slice(0, 10) ?? null, total_count: all.length })), error: null };
+  } else if (advanced) {
+    result = await listUsers2({ search: q, filter, institution: inst, sort, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
   } else {
-    result = await listUsers({ search: q, filter, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
+    const old = await listUsers({ search: q, filter: filter === "inactive30" ? "all" : filter, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
+    result = old.data ? { data: old.data.map((u) => ({ ...u, last_active: null as string | null })), error: null } : old;
   }
+  const institutions = access.preview || !advanced ? [] : ((await listInstitutions()).data ?? []);
 
   const users = result.data ?? [];
   const total = users[0]?.total_count ?? 0;
@@ -48,6 +55,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
     const nf = params.filtro ?? filter;
     if (nq) u.set("q", nq);
     if (nf !== "all") u.set("filtro", nf);
+    if (inst) u.set("inst", inst);
+    if (sort !== "created_desc") u.set("ordem", sort);
     if (params.pagina && params.pagina > 1) u.set("pagina", String(params.pagina));
     const s = u.toString();
     return `/admin/users${s ? `?${s}` : ""}`;
@@ -55,28 +64,28 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Utilizadores</h1>
-          <p className="mt-1.5 text-sm text-slate-500">Pesquisa, consulta e gere as contas da plataforma.</p>
-        </div>
-        {/* <a> normal de propósito: é um ficheiro para descarregar, não uma página da app. */}
-        <a
-          download
-          href="/admin/users/export"
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-noite ring-1 ring-inset ring-slate-200 transition hover:bg-nevoa"
-        >
-          <Icon name="arrowRight" size={15} className="rotate-90" /> Exportar CSV
-        </a>
-      </div>
+      <PageHeader
+        title="Utilizadores"
+        description="Pesquisa, consulta e gere as contas da plataforma. Ativo = abriu o painel; registado não é o mesmo que ativo."
+        actions={
+          /* <a> normal de propósito: é um ficheiro para descarregar, não uma página da app. */
+          <a
+            download
+            href="/admin/users/export"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-noite ring-1 ring-inset ring-slate-200 transition hover:bg-nevoa"
+          >
+            <Icon name="download" size={15} /> Exportar CSV
+          </a>
+        }
+      />
 
       <div className="space-y-3">
-        <form action="/admin/users" className="flex gap-2" role="search">
+        <form action="/admin/users" className="flex flex-wrap gap-2" role="search">
           {filter !== "all" && <input type="hidden" name="filtro" value={filter} />}
           <label htmlFor="q" className="sr-only">
             Pesquisar por nome ou email
           </label>
-          <div className="relative flex-1">
+          <div className="relative min-w-[220px] flex-1">
             <input
               id="q"
               name="q"
@@ -85,8 +94,33 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-4 pr-4 text-sm outline-none transition focus:border-eletrico focus:ring-4 focus:ring-eletrico/15"
             />
           </div>
+          {advanced && (
+            <>
+              <label className="sr-only" htmlFor="inst">
+                Instituição
+              </label>
+              <select id="inst" name="inst" defaultValue={inst} className="h-11 max-w-[220px] rounded-xl border border-slate-200 bg-white px-3 text-sm">
+                <option value="">Todas as instituições</option>
+                {institutions.map((i) => (
+                  <option key={i.name} value={i.name === "Sem instituição" ? "sem" : i.name}>
+                    {i.name} ({number(i.users)})
+                  </option>
+                ))}
+              </select>
+              <label className="sr-only" htmlFor="ordem">
+                Ordenar
+              </label>
+              <select id="ordem" name="ordem" defaultValue={sort} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm">
+                {Object.entries(USER_SORTS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <button type="submit" className="h-11 rounded-xl bg-noite px-5 text-sm font-semibold text-white transition hover:bg-noite-800">
-            Pesquisar
+            Aplicar
           </button>
         </form>
 
@@ -115,7 +149,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               <span className="font-semibold text-noite">{number(total)}</span> {total === 1 ? "utilizador" : "utilizadores"}
               {q && <> para &quot;{q}&quot;</>}
             </span>
-            {(q || filter !== "all") && (
+            {(q || filter !== "all" || inst || sort !== "created_desc") && (
               <Link href="/admin/users" className="font-medium text-eletrico hover:underline">
                 Limpar filtros
               </Link>
@@ -135,7 +169,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                       <th scope="col" className="px-3 py-3 font-semibold">Estado</th>
                       <th scope="col" className="px-3 py-3 font-semibold">Instituição</th>
                       <th scope="col" className="px-3 py-3 font-semibold">Registo</th>
-                      <th scope="col" className="px-3 py-3 font-semibold">Último acesso</th>
+                      <th scope="col" className="px-3 py-3 font-semibold">Último login</th>
+                      {advanced && <th scope="col" className="px-3 py-3 font-semibold">Última atividade</th>}
                       <th scope="col" className="px-5 py-3"><span className="sr-only">Abrir</span></th>
                     </tr>
                   </thead>
@@ -157,6 +192,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                         <td className="max-w-48 truncate px-3 py-3 text-slate-600">{u.institution || "—"}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-slate-600">{formatDate(u.created_at)}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-slate-600">{relativeTime(u.last_sign_in_at, now)}</td>
+                        {advanced && <td className="whitespace-nowrap px-3 py-3 text-slate-600">{u.last_active ? formatDate(`${u.last_active}T12:00:00Z`) : "—"}</td>}
                         <td className="px-5 py-3 text-right">
                           <Link href={`/admin/users/${u.id}`} aria-label={`Abrir ${u.email}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white hover:text-noite">
                             <Icon name="chevronRight" size={16} />

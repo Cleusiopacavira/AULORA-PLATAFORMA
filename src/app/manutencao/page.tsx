@@ -19,5 +19,5 @@ export default function MaintenancePage() {
 async function Current() {
   await connection();
   const settings = await getAppSettings();
-  return <MaintenanceScreen message={settings.maintenance.message} />;
+  return <MaintenanceScreen message={settings.maintenance.message} kind={settings.maintenance.kind} until={settings.maintenance.until} />;
 }

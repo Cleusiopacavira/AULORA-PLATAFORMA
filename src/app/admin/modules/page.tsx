@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { getKambaByDay, getModuleStats, listSharedNotes, type ModuleStats, type SharedNote } from "@/lib/admin/modules";
 import { getAppSettings } from "@/lib/settings";
 import { DailyBarChart } from "@/components/admin/DailyBarChart";
-import { Card, ErrorState, KpiCard, number } from "@/components/admin/ui";
+import { Card, ErrorState, KpiCard, PageHeader, number, percent, tableCell, tableHead } from "@/components/admin/ui";
+import { getModuleOverview, type ModuleRow } from "@/lib/admin/control";
+import { DEMO_MODULES } from "@/lib/admin/demo";
+import { MODULES } from "@/lib/admin/modules-meta";
+import { Icon } from "@/components/ui/Icon";
 import { formatBytes } from "@/lib/mochila/files";
 import { SharedList } from "./SharedList";
 
@@ -22,8 +26,7 @@ const DEMO_SHARED: SharedNote[] = [
 ];
 
 export default async function AdminModulesPage({ searchParams }: PageProps<"/admin/modules">) {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("modules");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   await connection();
@@ -37,30 +40,103 @@ export default async function AdminModulesPage({ searchParams }: PageProps<"/adm
         await getAppSettings(),
       ]
     : await Promise.all([getModuleStats(), getKambaByDay(30), listSharedNotes(q, 50, 0), getAppSettings()]);
+  const overview: ModuleRow[] | null = access.preview ? DEMO_MODULES : access.controlCenter ? ((await getModuleOverview()).data?.modules ?? null) : null;
 
   if (statsRes.error === "setup") {
     return <ErrorState message="Falta correr o SQL 14 (supabase-config/sql/14_admin_modulos.sql) no Supabase." />;
   }
   if (!statsRes.data) return <ErrorState message="Não foi possível carregar as estatísticas dos módulos." />;
   const s = statsRes.data;
-  const off = (Object.entries(settings.modules) as [string, boolean][]).filter(([, on]) => !on).map(([k]) => ({ kamba: "Kamba", review: "Revisão", mochila: "Mochila", ai: "AULORA AI" })[k]);
+  const off = (Object.entries(settings.modules) as [string, boolean][]).filter(([, on]) => !on).map(([k]) => MODULES.find((m) => m.toggle === k)?.label ?? k);
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Módulos</h1>
-          <p className="mt-1.5 text-sm text-slate-500">Como os estudantes usam o Kamba, a Revisão, a Mochila e as notificações.</p>
-        </div>
-        <Link href="/admin/settings" className="text-sm font-medium text-eletrico hover:underline">
-          Ligar/desligar módulos →
-        </Link>
-      </div>
+      <PageHeader
+        title="Módulos"
+        description="Os 13 módulos dos estudantes: estado, utilização e erros. Ligar e desligar faz-se nas Definições (mecanismo real, verificado no servidor)."
+        actions={
+          access.role === "super_admin" ? (
+            <Link href="/admin/settings" className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold ring-1 ring-inset ring-slate-200 hover:bg-nevoa">
+              <Icon name="settings" size={15} /> Ligar/desligar
+            </Link>
+          ) : undefined
+        }
+      />
 
       {off.length > 0 && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Desligado{off.length > 1 ? "s" : ""} neste momento: <b>{off.join(", ")}</b>.
         </p>
+      )}
+
+      {overview && (
+        <Card title="Todos os módulos">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead className="border-y border-slate-100 bg-slate-50/70">
+                <tr>
+                  <th scope="col" className={tableHead}>Módulo</th>
+                  <th scope="col" className={tableHead}>Estado</th>
+                  <th scope="col" className={`${tableHead} text-right`}>Utilizadores (30 dias)</th>
+                  <th scope="col" className={`${tableHead} text-right`}>Itens</th>
+                  <th scope="col" className={`${tableHead} text-right`}>Pedidos AI (7 dias)</th>
+                  <th scope="col" className={`${tableHead} text-right`}>Falhas AI</th>
+                  <th scope="col" className={tableHead}>Depende de</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {MODULES.map((m) => {
+                  const r = overview.find((x) => x.key === m.key);
+                  const on = m.toggle ? settings.modules[m.toggle] : true;
+                  const rate = r?.ai_requests_7d ? percent(r.ai_failed_7d ?? 0, r.ai_requests_7d) : 0;
+                  return (
+                    <tr key={m.key}>
+                      <td className={tableCell}>
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-nevoa text-noite">
+                            <Icon name={m.icon} size={15} />
+                          </span>
+                          <span className="font-medium">{m.label}</span>
+                        </span>
+                      </td>
+                      <td className={tableCell}>
+                        {!m.toggle ? (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Essencial</span>
+                        ) : on ? (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Ligado</span>
+                        ) : (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Desligado</span>
+                        )}
+                      </td>
+                      <td className={`${tableCell} text-right tabular-nums`} title={`Utilizadores que ${m.activity}`}>
+                        <span className="font-semibold">{number(r?.users_30d ?? null)}</span>
+                        <span className="block text-[11px] text-slate-400">{m.activity}</span>
+                      </td>
+                      <td className={`${tableCell} text-right tabular-nums`}>
+                        {number(r?.items ?? null)} <span className="block text-[11px] text-slate-400">{m.items}</span>
+                      </td>
+                      <td className={`${tableCell} text-right tabular-nums`}>{r?.ai_requests_7d === null || r?.ai_requests_7d === undefined ? <span className="text-slate-300">—</span> : number(r.ai_requests_7d)}</td>
+                      <td className={`${tableCell} text-right tabular-nums`}>
+                        {r?.ai_failed_7d === null || r?.ai_failed_7d === undefined ? (
+                          <span className="text-slate-300">—</span>
+                        ) : (
+                          <span className={rate >= 20 ? "font-semibold text-red-600" : rate >= 5 ? "text-amber-700" : ""}>
+                            {number(r.ai_failed_7d)}
+                            {r.ai_requests_7d ? <span className="block text-[11px] text-slate-400">{rate}%</span> : null}
+                          </span>
+                        )}
+                      </td>
+                      <td className={`${tableCell} text-xs text-slate-500`}>{m.deps.join(" · ")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+            Essenciais não se desligam (partiriam a plataforma). Os números vêm das tabelas de cada módulo; um módulo cujo SQL ainda não foi executado mostra 0.
+          </p>
+        </Card>
       )}
 
       {/* Kamba */}

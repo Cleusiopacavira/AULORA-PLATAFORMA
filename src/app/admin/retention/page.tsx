@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { getRetention, type Retention } from "@/lib/admin/modules";
 import { DailyBarChart } from "@/components/admin/DailyBarChart";
 import { Card, ErrorState, KpiCard, formatDate, number, percent } from "@/components/admin/ui";
@@ -33,15 +33,22 @@ const MODULES: [keyof Retention["modules_30d"], string][] = [
   ["mochila", "Mochila"],
 ];
 
+import { getActivityFrequency, type Frequency } from "@/lib/admin/control";
+
 export default async function AdminRetentionPage() {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("analytics");
   await connection();
   const now = new Date();
   const res = access.preview ? { data: demo(now), error: null } : await getRetention();
   if (res.error === "setup") return <ErrorState message="Falta correr o SQL 15 (supabase-config/sql/15_admin_plus.sql) no Supabase." />;
   if (!res.data) return <ErrorState message="Não foi possível carregar a retenção." />;
   const r = res.data;
+  const freq: Frequency | null = access.preview
+    ? { registered: 520, active_30d: r.mau, buckets: [{ label: "1 dia", value: 140 }, { label: "2–3 dias", value: 110 }, { label: "4–7 dias", value: 80 }, { label: "8–14 dias", value: 50 }, { label: "15+ dias", value: 30 }] }
+    : access.controlCenter
+      ? (await getActivityFrequency()).data
+      : null;
+  const maxFreq = Math.max(1, ...(freq?.buckets.map((b) => b.value) ?? [1]));
   const stickiness = r.mau ? Math.round((r.dau / r.mau) * 100) : 0;
   const maxInst = Math.max(1, ...r.institutions.map((i) => i.value));
   const maxMod = Math.max(1, ...Object.values(r.modules_30d));
@@ -75,6 +82,41 @@ export default async function AdminRetentionPage() {
         <KpiCard icon="trendingUp" label="Ativos (30 dias)" value={number(r.mau)} detail="MAU" />
         <KpiCard icon="flame" label="Hábito" value={`${stickiness}%`} detail="DAU ÷ MAU: quantos voltam todos os dias" />
       </div>
+
+      {freq && (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card title="Registados vs. ativos">
+            <div className="space-y-3 px-5 pb-5 text-sm">
+              <p className="flex items-baseline justify-between">
+                <span className="text-slate-600">Contas registadas</span>
+                <span className="font-display text-2xl font-semibold tabular-nums">{number(freq.registered)}</span>
+              </p>
+              <p className="flex items-baseline justify-between">
+                <span className="text-slate-600">Ativas nos últimos 30 dias</span>
+                <span className="font-display text-2xl font-semibold tabular-nums">{number(freq.active_30d)}</span>
+              </p>
+              <div className="h-2 rounded-full bg-nevoa" aria-hidden>
+                <div className="h-2 rounded-full bg-eletrico" style={{ width: `${percent(freq.active_30d, freq.registered)}%` }} />
+              </div>
+              <p className="text-xs text-slate-500">{percent(freq.active_30d, freq.registered)}% das contas registadas usaram a AULORA nos últimos 30 dias.</p>
+            </div>
+          </Card>
+          <Card title="Frequência de utilização (30 dias)" className="lg:col-span-2">
+            <p className="px-5 text-xs text-slate-500">Dos estudantes ativos, em quantos dos últimos 30 dias abriram a AULORA.</p>
+            <ol className="space-y-2.5 px-5 pb-5 pt-3">
+              {freq.buckets.map((b) => (
+                <li key={b.label} className="grid grid-cols-[5.5rem_1fr_4rem] items-center gap-3 text-sm">
+                  <span className="text-slate-600">{b.label}</span>
+                  <span className="h-2 rounded-full bg-nevoa" aria-hidden>
+                    <span className="block h-2 rounded-full bg-eletrico" style={{ width: `${(b.value / maxFreq) * 100}%` }} />
+                  </span>
+                  <span className="text-right font-semibold tabular-nums">{number(b.value)}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+      )}
 
       <Card title="Estudantes ativos por dia (30 dias)">
         <div className="px-5 pb-5">

@@ -1,11 +1,22 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { getAiByDay, getAiHealth, type AiDay, type AiHealthRow } from "@/lib/admin/modules";
 import { getAiProviders, getVisionProviders } from "@/lib/ai/config";
 import { getAppSettings } from "@/lib/settings";
 import { DailyBarChart } from "@/components/admin/DailyBarChart";
-import { Badge, Card, ErrorState, KpiCard, formatDateTime, number, percent } from "@/components/admin/ui";
+import { Badge, Card, EmptyState, ErrorState, KpiCard, formatDateTime, number, percent, tableCell, tableHead } from "@/components/admin/ui";
+import { getAiByRoute, getAiErrors, type AiErrorRow, type AiRouteRow } from "@/lib/admin/control";
+
+const ROUTE_LABEL: Record<string, string> = {
+  chat: "AULORA AI · conversa",
+  plan: "AULORA AI · planos",
+  flashcards: "Revisão · cartões",
+  kamba: "Kamba · fotos",
+  kamba_chat: "Kamba · conversa",
+  lab: "AULORA Lab",
+  research: "AULORA Research",
+};
 
 export const metadata = { title: "Saúde da AI" };
 
@@ -27,8 +38,7 @@ const DEMO: AiHealthRow[] = [
 ];
 
 export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai">) {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("ai");
   const sp = await searchParams;
   const hours = sp.periodo === "7d" ? 168 : 24;
   await connection();
@@ -41,6 +51,20 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
         { data: Array.from({ length: 14 }, (_, i) => ({ day: new Date(now.getTime() - (13 - i) * 86_400_000).toISOString().slice(0, 10), ok: 30 + ((i * 7) % 20), failed: i % 5 === 0 ? 3 : 0 })) as AiDay[], error: null },
       ]
     : await Promise.all([getAiHealth(hours), getAiByDay(14)]);
+  const [routesRes, errorsRes]: [{ data: AiRouteRow[] | null }, { data: AiErrorRow[] | null }] = access.preview
+    ? [
+        {
+          data: [
+            { route: "chat", total: 320, failed: 6, avg_ms: 2400, p95_ms: 5200, users: 61 },
+            { route: "kamba", total: 96, failed: 3, avg_ms: 9800, p95_ms: 15200, users: 28 },
+            { route: "research", total: 40, failed: 1, avg_ms: 6100, p95_ms: 11000, users: 7 },
+          ],
+        },
+        { data: [{ created_at: now.toISOString(), route: "chat", provider: "groq", model: "openai/gpt-oss-120b", ms: 800, error: "429 Rate limit reached for model" }] },
+      ]
+    : access.controlCenter
+      ? await Promise.all([getAiByRoute(hours), getAiErrors(hours === 24 ? 72 : 168)])
+      : [{ data: null }, { data: null }];
 
   if (healthRes.error === "setup") return <ErrorState message="Falta correr o SQL 15 (supabase-config/sql/15_admin_plus.sql) no Supabase." />;
   if (!healthRes.data) return <ErrorState message="Não foi possível carregar a saúde da AI." />;
@@ -148,6 +172,63 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
         )}
       </Card>
 
+      {routesRes.data && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card title="Utilização por funcionalidade">
+            {routesRes.data.length === 0 ? (
+              <EmptyState icon="activity" title="Sem pedidos neste período" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="border-y border-slate-100 bg-slate-50/70">
+                    <tr>
+                      <th scope="col" className={tableHead}>Funcionalidade</th>
+                      <th scope="col" className={`${tableHead} text-right`}>Pedidos</th>
+                      <th scope="col" className={`${tableHead} text-right`}>Falhas</th>
+                      <th scope="col" className={`${tableHead} text-right`}>Médio / p95</th>
+                      <th scope="col" className={`${tableHead} text-right`}>Estudantes</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {routesRes.data.map((r) => (
+                      <tr key={r.route}>
+                        <td className={`${tableCell} font-medium`}>{ROUTE_LABEL[r.route] ?? r.route}</td>
+                        <td className={`${tableCell} text-right tabular-nums`}>{number(r.total)}</td>
+                        <td className={`${tableCell} text-right tabular-nums ${r.total && r.failed / r.total >= 0.2 ? "font-semibold text-red-600" : ""}`}>
+                          {number(r.failed)} <span className="text-xs text-slate-400">({percent(r.failed, r.total)}%)</span>
+                        </td>
+                        <td className={`${tableCell} text-right tabular-nums`}>{r.avg_ms ? `${(r.avg_ms / 1000).toFixed(1)} / ${((r.p95_ms ?? 0) / 1000).toFixed(1)} s` : "—"}</td>
+                        <td className={`${tableCell} text-right tabular-nums`}>{number(r.users)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+          <Card title="Histórico de erros">
+            {!errorsRes.data || errorsRes.data.length === 0 ? (
+              <EmptyState icon="check" title="Sem erros registados" text={hours === 24 ? "Nas últimas 72 horas." : "Nos últimos 7 dias."} />
+            ) : (
+              <ol className="max-h-[360px] divide-y divide-slate-100 overflow-y-auto px-5 pb-3">
+                {errorsRes.data.map((e, i) => (
+                  <li key={i} className="py-2.5 text-sm">
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                      <span className="font-medium text-noite">{LABEL[e.provider] ?? e.provider}</span>
+                      <span>{e.model}</span>
+                      <span>· {ROUTE_LABEL[e.route] ?? e.route}</span>
+                      <span>· {formatDateTime(e.created_at)}</span>
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-red-700">{e.error ?? "Erro sem mensagem"}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">Quando um fornecedor falha, o pedido passa automaticamente ao seguinte da cadeia (fallback). Sem conteúdo das mensagens e sem chaves.</p>
+          </Card>
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-5">
         {byDayRes.data && (
           <Card title="Pedidos com sucesso por dia (14 dias)" className="lg:col-span-3">
@@ -169,9 +250,11 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Fotos (Kamba)</p>
               <ol className="mt-2 list-decimal space-y-1 pl-5">{visionChain.length ? visionChain.map((t) => <li key={t}>{t}</li>) : <li>Nenhum fornecedor com chave</li>}</ol>
             </div>
-            <Link href="/admin/config" className="inline-block font-medium text-eletrico hover:underline">
-              Mudar modelos e ordem →
-            </Link>
+            {access.role === "super_admin" && (
+              <Link href="/admin/config" className="inline-block font-medium text-eletrico hover:underline">
+                Mudar modelos e ordem →
+              </Link>
+            )}
           </div>
         </Card>
       </div>

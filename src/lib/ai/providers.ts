@@ -28,7 +28,7 @@ export function adaptMessages(
 }
 
 type RpcCapable = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<unknown> };
-export type AiRoute = "chat" | "plan" | "flashcards" | "kamba" | "kamba_chat";
+export type AiRoute = "chat" | "plan" | "flashcards" | "kamba" | "kamba_chat" | "lab" | "research";
 
 /**
  * Regista um pedido à AI (fornecedor, modelo, ok/erro, tempo) para o painel de admin.

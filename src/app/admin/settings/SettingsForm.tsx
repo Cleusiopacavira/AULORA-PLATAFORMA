@@ -2,9 +2,19 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { saveSettings } from "@/app/admin/actions";
-import type { AppSettings } from "@/lib/settings";
+import type { AppSettings, DowntimeKind, ModuleKey, ModuleNotice } from "@/lib/settings";
+
+/** ISO → valor de <input type="datetime-local"> (fuso do browser). */
+function toLocal(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null);
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { FormError, Spinner, Textarea, buttonStyles, useAction } from "@/components/dashboard/ui";
+import { useAdminFeedback } from "@/components/admin/feedback";
 
 function Toggle({ id, checked, onChange, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
@@ -40,28 +50,75 @@ function Row({ icon, title, description, control, children }: { icon: IconName; 
   );
 }
 
+const MODULE_LABEL: Record<string, string> = { kamba: "Kamba", review: "Revisão", mochila: "Mochila", ai: "AULORA AI", lab: "AULORA Lab", research: "AULORA Research" };
+
 export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEdit: boolean }) {
   const [maintenance, setMaintenance] = useState(initial.maintenance.enabled);
   const [message, setMessage] = useState(initial.maintenance.message);
   const [registrations, setRegistrations] = useState(initial.registrationsOpen);
   const [aiLimit, setAiLimit] = useState(String(initial.aiMessagesPerHour));
   const [modules, setModules] = useState(initial.modules);
+  const [maintKind, setMaintKind] = useState<DowntimeKind>(initial.maintenance.kind);
+  const [maintUntil, setMaintUntil] = useState(toLocal(initial.maintenance.until));
+  const [notices, setNotices] = useState<Partial<Record<ModuleKey, ModuleNotice>>>(initial.moduleNotices);
+  const notice = (k: ModuleKey): ModuleNotice => notices[k] ?? { kind: "maintenance", message: "", until: null };
+  const setNotice = (k: ModuleKey, patch: Partial<ModuleNotice>) => setNotices((n) => ({ ...n, [k]: { ...notice(k), ...patch } }));
   const [saved, setSaved] = useState(false);
   const save = useAction();
+  const { confirm, toast } = useAdminFeedback();
 
   const dirty =
     maintenance !== initial.maintenance.enabled ||
     message !== initial.maintenance.message ||
     registrations !== initial.registrationsOpen ||
     Number(aiLimit) !== initial.aiMessagesPerHour ||
-    (Object.keys(modules) as (keyof typeof modules)[]).some((k) => modules[k] !== initial.modules[k]);
+    (Object.keys(modules) as (keyof typeof modules)[]).some((k) => modules[k] !== initial.modules[k]) ||
+    maintKind !== initial.maintenance.kind ||
+    fromLocal(maintUntil) !== (initial.maintenance.until ? new Date(initial.maintenance.until).toISOString() : null) ||
+    JSON.stringify(notices) !== JSON.stringify(initial.moduleNotices);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setSaved(false);
+    // Alterações que afetam todos os estudantes pedem confirmação explícita.
+    const impact: string[] = [];
+    if (maintenance && !initial.maintenance.enabled) impact.push("Ligar o modo de manutenção (os estudantes deixam de usar a plataforma)");
+    if (!registrations && initial.registrationsOpen) impact.push("Fechar os registos (ninguém novo se consegue registar)");
+    if (Number(aiLimit) === 0 && initial.aiMessagesPerHour !== 0) impact.push("Desligar a AULORA AI (limite 0)");
+    for (const k of Object.keys(modules) as (keyof typeof modules)[]) if (!modules[k] && initial.modules[k]) impact.push(`Desligar o módulo ${MODULE_LABEL[k]}`);
+    if (
+      impact.length &&
+      !(await confirm({
+        title: "Confirmar alterações com impacto",
+        body: (
+          <ul className="list-disc space-y-1 pl-5">
+            {impact.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        ),
+        confirmLabel: "Aplicar",
+        danger: true,
+      }))
+    )
+      return;
     save.run(
-      () => saveSettings({ maintenanceEnabled: maintenance, maintenanceMessage: message, registrationsOpen: registrations, aiMessagesPerHour: Number(aiLimit), modules }),
-      () => setSaved(true)
+      () =>
+        saveSettings({
+          maintenanceEnabled: maintenance,
+          maintenanceMessage: message,
+          maintenanceKind: maintKind,
+          maintenanceUntil: fromLocal(maintUntil),
+          registrationsOpen: registrations,
+          aiMessagesPerHour: Number(aiLimit),
+          modules,
+          // Só se envia quando mudou (precisa do SQL 18).
+          ...(JSON.stringify(notices) !== JSON.stringify(initial.moduleNotices) ? { moduleNotices: notices } : {}),
+        }),
+      () => {
+        setSaved(true);
+        toast("Definições guardadas. Ficou registado na auditoria.");
+      }
     );
   }
 
@@ -80,6 +137,19 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
           description="Os estudantes veem uma página de manutenção em vez do painel e a AI fica parada. Tu e os outros admins continuam a entrar normalmente (com uma faixa amarela de aviso), para poderem trabalhar."
           control={<Toggle id="maintenance" checked={maintenance} onChange={setMaintenance} disabled={!canEdit} />}
         >
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">
+              Motivo
+              <select value={maintKind} onChange={(e) => setMaintKind(e.target.value as DowntimeKind)} disabled={!canEdit} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal">
+                <option value="maintenance">Manutenção (correções)</option>
+                <option value="update">Atualização (novidades)</option>
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              Previsão de regresso (opcional)
+              <input type="datetime-local" value={maintUntil} onChange={(e) => setMaintUntil(e.target.value)} disabled={!canEdit} className="mt-1.5 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal" />
+            </label>
+          </div>
           <label htmlFor="maintenance-message" className="mb-1.5 block text-sm font-medium">
             Mensagem para os estudantes
           </label>
@@ -135,7 +205,7 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
         <Row
           icon="dashboard"
           title="Módulos"
-          description="Um módulo desligado desaparece do menu dos estudantes e deixa de aceitar pedidos (útil se um fornecedor de AI falhar ou o espaço acabar). Os dados não se perdem."
+          description="Um módulo desligado deixa de aceitar pedidos e mostra aos estudantes uma página de manutenção ou atualização, com a tua mensagem e a previsão de regresso. No menu fica com um selo. Os dados não se perdem."
           control={null}
         >
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -145,14 +215,52 @@ export function SettingsForm({ initial, canEdit }: { initial: AppSettings; canEd
                 ["review", "Revisão", "Cartões, estudo e quiz"],
                 ["mochila", "Mochila", "Envio de ficheiros"],
                 ["ai", "AULORA AI", "Chat e planos de estudo"],
+                ["lab", "AULORA Lab", "Programação, lógica e algoritmos"],
+                ["research", "AULORA Research", "Trabalhos de investigação"],
               ] as const
             ).map(([key, label, hint]) => (
-              <li key={key} className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 ring-1 ring-inset ring-slate-200">
-                <label htmlFor={`module-${key}`} className="min-w-0">
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span className="block text-xs text-slate-500">{modules[key] ? hint : "Desligado"}</span>
-                </label>
-                <Toggle id={`module-${key}`} checked={modules[key]} onChange={(v) => setModules((m) => ({ ...m, [key]: v }))} disabled={!canEdit} />
+              <li key={key} className={`rounded-xl px-3.5 py-3 ring-1 ring-inset ${modules[key] ? "ring-slate-200" : "bg-amber-50/40 ring-amber-200"} ${modules[key] ? "" : "sm:col-span-2"}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor={`module-${key}`} className="min-w-0">
+                    <span className="block text-sm font-medium">{label}</span>
+                    <span className="block text-xs text-slate-500">{modules[key] ? hint : notice(key).kind === "update" ? "Desligado · em atualização" : "Desligado · em manutenção"}</span>
+                  </label>
+                  <Toggle id={`module-${key}`} checked={modules[key]} onChange={(v) => setModules((m) => ({ ...m, [key]: v }))} disabled={!canEdit} />
+                </div>
+                {!modules[key] && (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[180px_1fr_200px]">
+                    <select
+                      aria-label={`Motivo — ${label}`}
+                      value={notice(key).kind}
+                      onChange={(e) => setNotice(key, { kind: e.target.value as DowntimeKind })}
+                      disabled={!canEdit}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                    >
+                      <option value="maintenance">Manutenção</option>
+                      <option value="update">Atualização</option>
+                    </select>
+                    <input
+                      aria-label={`Mensagem — ${label}`}
+                      value={notice(key).message}
+                      onChange={(e) => setNotice(key, { message: e.target.value })}
+                      maxLength={300}
+                      disabled={!canEdit}
+                      placeholder="Mensagem para os estudantes (opcional)"
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    />
+                    <input
+                      type="datetime-local"
+                      aria-label={`Previsão de regresso — ${label}`}
+                      value={toLocal(notice(key).until)}
+                      onChange={(e) => setNotice(key, { until: fromLocal(e.target.value) })}
+                      disabled={!canEdit}
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                    />
+                    <a href={`/estado/${key}`} target="_blank" rel="noopener" className="text-xs font-medium text-eletrico hover:underline sm:col-span-3">
+                      Pré-visualizar a página (mostra o que já está guardado) →
+                    </a>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

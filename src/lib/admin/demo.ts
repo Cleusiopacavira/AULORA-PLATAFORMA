@@ -200,3 +200,52 @@ export function demoNotes(now: Date): AdminNote[] {
     },
   ];
 }
+
+/* ---------- Control Center (pré-visualização) ---------- */
+
+export function demoOverview(now: Date, days: number): import("./control").Overview {
+  const series = Array.from({ length: days }, (_, i) => {
+    const p = PATTERN[(i + PATTERN.length * 4 - days) % PATTERN.length];
+    return { day: new Date(now.getTime() - (days - 1 - i) * DAY).toISOString().slice(0, 10), signups: p, users: 0, active: 20 + p * 3, ai_ok: 30 + p * 5, ai_failed: i % 9 === 0 ? 2 : 0 };
+  });
+  let total = 248 - series.reduce((n, d) => n + d.signups, 0);
+  for (const d of series) d.users = total += d.signups;
+  const sum = (k: "signups" | "active" | "ai_ok" | "ai_failed") => series.reduce((n, d) => n + d[k], 0);
+  return {
+    days,
+    today: series[series.length - 1].day,
+    users_total: 248,
+    users_confirmed: 221,
+    users_suspended: 2,
+    signups: sum("signups"),
+    signups_prev: Math.round(sum("signups") * 0.8),
+    active: 131,
+    active_prev: 118,
+    dau: 42,
+    wau: 96,
+    mau: 131,
+    tracked_since: new Date(now.getTime() - 60 * DAY).toISOString().slice(0, 10),
+    ai_ok: sum("ai_ok"),
+    ai_ok_prev: Math.round(sum("ai_ok") * 0.9),
+    ai_failed: sum("ai_failed"),
+    ai_since: new Date(now.getTime() - 60 * DAY).toISOString(),
+    series,
+    institutions: DEMO_INSTITUTIONS.map((i) => ({ name: i.institution, value: i.users })),
+  };
+}
+
+export const DEMO_MODULES: import("./control").ModuleRow[] = [
+  { key: "inicio", users_30d: 131, items: 248, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "planner", users_30d: 88, items: 1240, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "tasks", users_30d: 102, items: 2310, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "subjects", users_30d: 64, items: 930, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "review", users_30d: 41, items: 3120, ai_requests_7d: 85, ai_failed_7d: 1 },
+  { key: "kamba", users_30d: 37, items: 214, ai_requests_7d: 160, ai_failed_7d: 4 },
+  { key: "mochila", users_30d: 29, items: 410, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "lab", users_30d: 12, items: 18, ai_requests_7d: 22, ai_failed_7d: 0 },
+  { key: "research", users_30d: 9, items: 11, ai_requests_7d: 30, ai_failed_7d: 1 },
+  { key: "ai", users_30d: 95, items: 4380, ai_requests_7d: 620, ai_failed_7d: 9 },
+  { key: "notifications", users_30d: 54, items: 1880, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "profile", users_30d: 190, items: 248, ai_requests_7d: null, ai_failed_7d: null },
+  { key: "support", users_30d: 6, items: 23, ai_requests_7d: null, ai_failed_7d: null },
+];

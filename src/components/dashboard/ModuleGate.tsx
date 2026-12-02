@@ -3,19 +3,23 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Icon } from "@/components/ui/Icon";
 import { createClient } from "@/lib/supabase/server";
-import { getAppSettings, type ModuleKey } from "@/lib/settings";
+import { MODULE_KEYS, getAppSettings, type ModuleKey } from "@/lib/settings";
 import { isDevPreview } from "@/lib/dev-preview";
+import { DOWNTIME_TEXT } from "@/lib/downtime";
+import { ModuleOffline } from "./ModuleOffline";
 
-const NAMES: Record<ModuleKey, string> = { kamba: "O Kamba", review: "A Revisão", mochila: "A Mochila", ai: "A AULORA AI" };
+const NAMES: Record<ModuleKey, string> = { kamba: "O Kamba", review: "A Revisão", mochila: "A Mochila", ai: "A AULORA AI", lab: "O AULORA Lab", research: "O AULORA Research" };
 
 /**
  * Bloqueia uma secção do painel quando o admin desliga o módulo (Definições).
- * Os admins continuam a ver a secção, com um aviso, para poderem testar.
+ * Os estudantes veem a página de manutenção/atualização; os admins continuam a ver a secção,
+ * com um aviso e o link para ver o que os estudantes veem.
  */
 export async function ModuleGate({ module, children }: { module: ModuleKey; children: ReactNode }) {
   await connection();
   const settings = await getAppSettings();
   if (settings.modules[module]) return <>{children}</>;
+  const notice = settings.moduleNotices[module];
 
   let isAdmin = isDevPreview();
   if (!isAdmin) {
@@ -28,9 +32,12 @@ export async function ModuleGate({ module, children }: { module: ModuleKey; chil
     return (
       <>
         <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <Icon name="alert" size={16} /> {NAMES[module]} está desligad{module === "kamba" ? "o" : "a"} para os estudantes. Tu vês porque és administrador.
+          <Icon name="alert" size={16} /> {NAMES[module]} está desligad{NAMES[module].startsWith("O ") ? "o" : "a"} para os estudantes ({DOWNTIME_TEXT[notice?.kind ?? "maintenance"].badge.toLowerCase()}). Tu vês porque és da equipa.
+          <Link href={`/estado/${module}`} className="font-semibold underline underline-offset-2">
+            Ver o que os estudantes veem
+          </Link>
           <Link href="/admin/settings" className="font-semibold underline underline-offset-2">
-            Ligar
+            Gerir
           </Link>
         </p>
         {children}
@@ -38,16 +45,5 @@ export async function ModuleGate({ module, children }: { module: ModuleKey; chil
     );
   }
 
-  return (
-    <div className="flex flex-col items-center rounded-3xl bg-white px-6 py-16 text-center ring-1 ring-slate-200/80">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-nevoa text-slate-500">
-        <Icon name="settings" size={24} />
-      </span>
-      <h1 className="mt-5 text-xl font-semibold">{NAMES[module]} está temporariamente indisponível</h1>
-      <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Estamos a fazer ajustes. Os teus dados estão seguros — volta daqui a pouco.</p>
-      <Link href="/dashboard" className="mt-6 inline-flex h-10 items-center rounded-xl bg-noite px-4 text-sm font-semibold text-white hover:bg-noite-800">
-        Voltar ao início
-      </Link>
-    </div>
-  );
+  return <ModuleOffline module={module} notice={notice} available={MODULE_KEYS.filter((k) => settings.modules[k])} />;
 }

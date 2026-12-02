@@ -31,7 +31,7 @@ const date = (iso: string | null) => (iso ? iso.slice(0, 19).replace("T", " ") :
 
 export async function GET() {
   const access = await requireAdmin();
-  if (access.status !== "ok") notFound();
+  if (access.status !== "ok" || !access.areas.includes("users")) notFound();
 
   let rows: Row[];
   if (access.preview) {

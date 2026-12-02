@@ -136,3 +136,104 @@ export function ErrorState({ message }: { message: string }) {
     </div>
   );
 }
+
+/* ---------- Control Center: primitivas partilhadas ---------- */
+
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-500">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/**
+ * Variação face ao período anterior. Sem base (anterior = 0) não se inventa percentagem.
+ * `goodWhenUp`: subir é bom (registos) ou mau (falhas).
+ */
+export function Delta({ value, prev, goodWhenUp = true }: { value: number; prev: number; goodWhenUp?: boolean }) {
+  if (prev === 0) return <span className="text-slate-400">{value > 0 ? "sem período anterior para comparar" : "—"}</span>;
+  const pct = Math.round(((value - prev) / prev) * 100);
+  if (pct === 0) return <span className="text-slate-500">= igual ao período anterior</span>;
+  const up = pct > 0;
+  const good = up === goodWhenUp;
+  return (
+    <span className={good ? "text-emerald-700" : "text-red-600"}>
+      {up ? "▲" : "▼"} {Math.abs(pct)}% <span className="text-slate-400">vs. período anterior ({number(prev)})</span>
+    </span>
+  );
+}
+
+export function StatCard({ icon, label, value, hint, children }: { icon: IconName; label: string; value: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <Icon name={icon} size={17} className="text-slate-400" />
+      </div>
+      <p className="mt-3 font-display text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
+      {hint && <p className="mt-1.5 text-xs text-slate-500">{hint}</p>}
+      {children && <p className="mt-auto pt-2 text-xs">{children}</p>}
+    </div>
+  );
+}
+
+export function SegmentedLinks({ options, value, label }: { options: { value: string; label: string; href: string }[]; value: string; label: string }) {
+  return (
+    <nav aria-label={label} className="inline-flex rounded-xl bg-white p-1 ring-1 ring-slate-200">
+      {options.map((o) => (
+        <Link
+          key={o.value}
+          href={o.href}
+          aria-current={o.value === value ? "true" : undefined}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${o.value === value ? "bg-noite text-white" : "text-slate-600 hover:bg-nevoa"}`}
+        >
+          {o.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function SetupNotice({ sql, what }: { sql: string; what: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl bg-sky-50 px-5 py-4 text-sm text-sky-900 ring-1 ring-sky-100">
+      <Icon name="database" size={18} className="mt-0.5 shrink-0" />
+      <p>
+        {what} fica disponível depois de executar o <strong>{sql}</strong> no Supabase (SQL Editor).
+      </p>
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-nevoa text-slate-500">
+        <Icon name={icon} size={20} />
+      </span>
+      <p className="mt-3 text-sm font-semibold">{title}</p>
+      {text && <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p>}
+    </div>
+  );
+}
+
+/** Estado de um serviço: operacional / degradado / em baixo / não configurado. */
+export type Health = "ok" | "degraded" | "down" | "off";
+export const HEALTH_LABEL: Record<Health, string> = { ok: "Operacional", degraded: "Degradado", down: "Em baixo", off: "Não configurado" };
+export function HealthBadge({ status }: { status: Health }) {
+  const cls = { ok: "bg-emerald-50 text-emerald-700", degraded: "bg-amber-50 text-amber-700", down: "bg-red-50 text-red-700", off: "bg-slate-100 text-slate-500" }[status];
+  const dot = { ok: "bg-emerald-500", degraded: "bg-amber-500", down: "bg-red-500", off: "bg-slate-400" }[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} /> {HEALTH_LABEL[status]}
+    </span>
+  );
+}
+
+export const tableHead = "px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400";
+export const tableCell = "px-4 py-3 align-middle";

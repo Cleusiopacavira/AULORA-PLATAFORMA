@@ -1,6 +1,20 @@
 /* Tipos e rótulos do painel de administração (partilhados por servidor e cliente). */
 
-export type AdminRole = "admin" | "super_admin";
+export type AdminRole = "admin" | "super_admin" | "support";
+
+/** Áreas do painel. O super admin tem todas; um admin tem as que o super admin atribuir; o suporte só "support". */
+export type AdminArea = "analytics" | "users" | "modules" | "ai" | "support" | "announcements" | "audit" | "security";
+export const ADMIN_AREAS: AdminArea[] = ["analytics", "users", "modules", "ai", "support", "announcements", "audit", "security"];
+export const AREA_LABEL: Record<AdminArea, string> = {
+  analytics: "Visão geral e retenção",
+  users: "Utilizadores",
+  modules: "Módulos",
+  ai: "Saúde da AI",
+  support: "Suporte",
+  announcements: "Anúncios",
+  audit: "Auditoria",
+  security: "Segurança (consulta)",
+};
 
 export type AdminStats = {
   users_total: number;
@@ -79,18 +93,35 @@ export type Announcement = {
   starts_at: string | null;
   ends_at: string | null;
   created_at: string;
+  /** Instituição do público-alvo (null = todos). SQL 18. */
+  audience_institution?: string | null;
 };
 
-export const ROLE_LABEL: Record<AdminRole, string> = { admin: "Admin", super_admin: "Super admin" };
+export const ROLE_LABEL: Record<AdminRole, string> = { admin: "Admin", super_admin: "Super admin", support: "Suporte" };
+export const ROLE_TEXT: Record<AdminRole, string> = {
+  super_admin: "Autoridade máxima: todas as áreas, papéis, permissões, definições e segurança.",
+  admin: "Acede às áreas que o super admin lhe atribuir.",
+  support: "Só atendimento: pedidos de suporte.",
+};
 
 export const USER_FILTERS = {
   all: "Todos",
   confirmed: "Confirmados",
   unconfirmed: "Por confirmar",
   active7: "Ativos (7 dias)",
+  inactive30: "Sem atividade (30 dias)",
   suspended: "Suspensos",
-  admins: "Admins",
+  admins: "Equipa",
 } as const;
+
+export const USER_SORTS = {
+  created_desc: "Mais recentes",
+  created_asc: "Mais antigos",
+  last_active: "Última atividade",
+  name: "Nome (A–Z)",
+  email: "Email (A–Z)",
+} as const;
+export type UserSort = keyof typeof USER_SORTS;
 export type UserFilter = keyof typeof USER_FILTERS;
 
 export const AUDIT_LABEL: Record<string, string> = {
@@ -106,6 +137,15 @@ export const AUDIT_LABEL: Record<string, string> = {
   "ticket.update": "Atualizou um pedido de suporte",
   "settings.update": "Alterou as definições",
   "users.export": "Exportou a lista de utilizadores",
+  "user.profile": "Editou o perfil",
+  "admin.permissions": "Alterou as permissões",
+  "admin.login": "Entrou no painel",
+  "security.sessions_revoked": "Terminou as sessões",
+  "security.recovery": "Recuperação de super admin",
+  "push.broadcast": "Enviou notificação a todos",
+  "kamba.unshare": "Retirou uma explicação partilhada",
+  "note.add": "Adicionou uma nota interna",
+  "note.delete": "Apagou uma nota interna",
 };
 
 export const ANNOUNCEMENT_LEVEL = { info: "Informação", warning: "Aviso", success: "Novidade" } as const;
@@ -142,6 +182,18 @@ export type AdminTicket = {
 };
 
 export type TicketCounts = Record<TicketStatus, number>;
+
+export type TicketPriority = "low" | "normal" | "high" | "urgent";
+export const TICKET_PRIORITY: Record<TicketPriority, string> = { urgent: "Urgente", high: "Alta", normal: "Normal", low: "Baixa" };
+
+export type AdminTicket2 = AdminTicket & {
+  priority: TicketPriority;
+  assigned_to: string | null;
+  assignee_email: string | null;
+  updated_at: string;
+  events: number;
+};
+export type TicketEvent = { id: number; actor_email: string | null; kind: "reply" | "status" | "priority" | "assign" | "note"; body: string | null; meta: Record<string, unknown>; created_at: string };
 
 export type AdminNote = { id: string; author_email: string | null; body: string; created_at: string };
 

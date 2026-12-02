@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin/access";
+import { requireArea } from "@/lib/admin/access";
 import { defaultChain, providerKeys } from "@/lib/ai/config";
 import { getAppSettings } from "@/lib/settings";
 import { INSTITUTIONS, SUBJECT_SUGGESTIONS } from "@/app/onboarding/constants";
@@ -7,8 +7,7 @@ import { ConfigForm } from "./ConfigForm";
 export const metadata = { title: "Configuração" };
 
 export default async function AdminConfigPage() {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("super");
   const settings = await getAppSettings();
 
   return (

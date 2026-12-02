@@ -90,7 +90,7 @@ export async function listAnnouncements(): Promise<AdminResult<Announcement[]>> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("announcements")
-    .select("id, title, body, level, active, starts_at, ends_at, created_at")
+    .select("*") // inclui audience_institution (SQL 18) quando existir
     .order("created_at", { ascending: false })
     .limit(100);
   return error ? fail(error) : { data: (data ?? []) as Announcement[], error: null };

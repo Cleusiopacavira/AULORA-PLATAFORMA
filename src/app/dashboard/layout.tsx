@@ -9,7 +9,7 @@ import { formatLongDate } from "@/lib/academic/format";
 import { getStudentNotices } from "@/lib/admin/student";
 import { SuspendedScreen } from "@/components/dashboard/SuspendedScreen";
 import { MaintenanceScreen } from "@/components/dashboard/MaintenanceScreen";
-import { getAppSettings } from "@/lib/settings";
+import { MODULE_KEYS, getAppSettings } from "@/lib/settings";
 
 async function touchActivity() {
   try {
@@ -57,7 +57,7 @@ async function DashboardFrame({ children }: { children: ReactNode }) {
 
   if (notices.suspension !== null) return <SuspendedScreen reason={notices.suspension} />;
   // Modo de manutenção: os estudantes veem um aviso; os admins continuam a entrar.
-  if (settings.maintenance.enabled && !notices.isAdmin) return <MaintenanceScreen message={settings.maintenance.message} />;
+  if (settings.maintenance.enabled && !notices.isAdmin) return <MaintenanceScreen message={settings.maintenance.message} kind={settings.maintenance.kind} until={settings.maintenance.until} />;
 
   return (
     <DashboardShell
@@ -68,20 +68,9 @@ async function DashboardFrame({ children }: { children: ReactNode }) {
       isAdmin={notices.isAdmin}
       announcements={notices.announcements}
       maintenanceActive={settings.maintenance.enabled}
-      hiddenHrefs={
-        notices.isAdmin
-          ? []
-          : (
-              [
-                ["kamba", "/dashboard/kamba"],
-                ["review", "/dashboard/review"],
-                ["mochila", "/dashboard/mochila"],
-                ["ai", "/dashboard/ai"],
-              ] as const
-            )
-              .filter(([key]) => !settings.modules[key])
-              .map(([, href]) => href)
-      }
+      offline={Object.fromEntries(
+        MODULE_KEYS.filter((key) => !settings.modules[key]).map((key) => [`/dashboard/${key}`, settings.moduleNotices[key]?.kind ?? "maintenance"])
+      )}
     >
       {children}
     </DashboardShell>

@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { deleteUser, sendAccountEmail, setRole, setSuspension } from "@/app/admin/actions";
-import type { ActionResult } from "@/app/dashboard/actions";
-import { ROLE_LABEL, type AdminRole } from "@/lib/admin/types";
+import { deleteUser, sendAccountEmail, setRole, setSuspension, type ActionResult } from "@/app/admin/actions";
+import { ROLE_LABEL, ROLE_TEXT, type AdminRole } from "@/lib/admin/types";
+import { useAdminFeedback } from "@/components/admin/feedback";
+import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { FormError, Modal, Spinner, Textarea, Input, buttonStyles } from "@/components/dashboard/ui";
 
@@ -20,20 +21,23 @@ export function UserActions({ user, viewerRole, isSelf }: { user: Target; viewer
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reason, setReason] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
+  const { critical, toast } = useAdminFeedback();
 
   const isSuper = viewerRole === "super_admin";
   // Só um super admin mexe noutro admin.
   const canModerate = !isSelf && (isSuper || !user.role);
 
+  /** Corre a ação; as críticas (papel, apagar) pedem o código 2FA se o servidor o exigir. */
   function run(key: string, action: () => Promise<ActionResult>, success: string, after?: () => void) {
     setError("");
     setNotice("");
     setBusy(key);
     start(async () => {
       try {
-        const r = await action();
+        const r = await critical(action);
         if (r.ok) {
           setNotice(success);
+          toast(success);
           setDialog(null);
           after?.();
           router.refresh();
@@ -95,10 +99,17 @@ export function UserActions({ user, viewerRole, isSelf }: { user: Target; viewer
               className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-eletrico focus:ring-4 focus:ring-eletrico/15"
             >
               <option value="none">Estudante</option>
+              <option value="support">Suporte</option>
               <option value="admin">Admin</option>
               <option value="super_admin">Super admin</option>
             </select>
-            <p className="mt-1.5 text-[11px] leading-4 text-slate-400">Admin: gere utilizadores e anúncios. Super admin: também gere admins e apaga contas.</p>
+            <p className="mt-1.5 text-[11px] leading-4 text-slate-400">{user.role ? ROLE_TEXT[user.role] : "Sem acesso ao painel de administração."}</p>
+            {user.role === "admin" && (
+              <Link href="/admin/security" className="mt-1 inline-block text-[11px] font-semibold text-eletrico hover:underline">
+                Definir as áreas deste admin em Segurança
+              </Link>
+            )}
+            <p className="mt-1 text-[11px] leading-4 text-slate-400">Mudar papéis pede o código 2FA (reautenticação).</p>
           </div>
         )}
 

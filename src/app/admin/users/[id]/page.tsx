@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin/access";
+import { can, requireArea } from "@/lib/admin/access";
+import { getUserHistory, listSessions } from "@/lib/admin/control";
+import { AUDIT_LABEL } from "@/lib/admin/types";
+import { SuperPanel } from "./SuperPanel";
 import { getUserDetail, listNotes } from "@/lib/admin/queries";
 import { demoNotes, demoUserDetail } from "@/lib/admin/demo";
 import { Card, ErrorState, UserBadges, formatDateTime, initials, number, percent, relativeTime } from "@/components/admin/ui";
@@ -14,8 +17,7 @@ import { formatBytes } from "@/lib/mochila/files";
 export const metadata = { title: "Utilizador" };
 
 export default async function AdminUserPage({ params }: PageProps<"/admin/users/[id]">) {
-  const access = await requireAdmin();
-  if (access.status !== "ok") return null;
+  const access = await requireArea("users");
   const { id } = await params;
   await connection();
   const now = new Date();
@@ -27,6 +29,12 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
         { data: { kamba_notes: 12, kamba_shared: 2, review_cards: 140, review_7d: 96, mochila_files: 8, mochila_bytes: 24_000_000, push_devices: 1 }, error: null },
       ]
     : await Promise.all([getUserDetail(id), listNotes(id), getUserModules(id)]);
+  const isSuper = can(access, "super");
+  const [historyRes, sessionsRes] =
+    access.preview || !access.controlCenter || !/^[0-9a-f-]{36}$/i.test(id)
+      ? [{ data: null }, { data: null }]
+      : await Promise.all([getUserHistory(id), isSuper ? listSessions(id) : Promise.resolve({ data: null })]);
+  const history = historyRes.data ?? [];
   const mods = modulesRes.data;
   if (result.error) return <ErrorState message="Não foi possível carregar este utilizador." />;
   const u = result.data;
@@ -106,6 +114,29 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
             </div>
           </Card>
 
+          {access.controlCenter && (
+            <Card title="Histórico administrativo">
+              <p className="px-5 text-xs text-slate-500">Ações da equipa sobre esta conta (auditoria, só leitura).</p>
+              {history.length === 0 ? (
+                <p className="px-5 pb-5 pt-3 text-sm text-slate-500">Sem ações registadas.</p>
+              ) : (
+                <ol className="space-y-2.5 px-5 pb-5 pt-3">
+                  {history.map((h) => (
+                    <li key={h.id} className="flex gap-3 text-sm">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-slate-300" aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block">{AUDIT_LABEL[h.action] ?? h.action}</span>
+                        <span className="block text-xs text-slate-500">
+                          {h.actor_email ?? "Sistema"} · {formatDateTime(h.created_at)}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
+          )}
+
           {mods && (
             <Card title="Módulos">
               <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 lg:grid-cols-5">
@@ -136,6 +167,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
             isSelf={isSelf}
           />
           <NotesPanel userId={u.id} notes={notesRes.data ?? []} available={notesRes.error !== "setup"} />
+          {isSuper && access.controlCenter && (
+            <SuperPanel userId={u.id} fullName={u.full_name ?? ""} institution={u.institution ?? ""} sessions={sessionsRes.data} isSelf={isSelf} />
+          )}
         </div>
       </div>
     </>

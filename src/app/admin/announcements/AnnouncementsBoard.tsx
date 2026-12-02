@@ -76,6 +76,7 @@ export function AnnouncementsBoard({ announcements, nowIso }: { announcements: A
                     <div className="flex flex-wrap gap-1.5 sm:justify-end">
                       <Badge tone={st.tone}>{st.label}</Badge>
                       <Badge>{ANNOUNCEMENT_LEVEL[a.level]}</Badge>
+                      <Badge tone="blue">{a.audience_institution ? `Só ${a.audience_institution}` : "Todos"}</Badge>
                     </div>
                     <p className="text-right text-[11px] leading-4 text-slate-400">
                       {a.ends_at ? `Até ${formatDateTime(a.ends_at)}` : "Sem data de fim"}
@@ -103,6 +104,8 @@ function AnnouncementEditor({ initial, onClose }: { initial: Announcement | null
   const [active, setActive] = useState(initial?.active ?? true);
   const [startsAt, setStartsAt] = useState(toLocal(initial?.starts_at ?? null));
   const [endsAt, setEndsAt] = useState(toLocal(initial?.ends_at ?? null));
+  const [audience, setAudience] = useState(initial?.audience_institution ?? "");
+  const style = LEVEL_STYLE[level];
   const save = useAction();
   const remove = useAction();
 
@@ -121,6 +124,7 @@ function AnnouncementEditor({ initial, onClose }: { initial: Announcement | null
       // datetime-local está no fuso do browser: converte para ISO aqui.
       starts_at: startsAt ? new Date(startsAt).toISOString() : null,
       ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+      audience: audience.trim() || null,
     };
     save.run(() => saveAnnouncement(input), onClose);
   }
@@ -168,6 +172,19 @@ function AnnouncementEditor({ initial, onClose }: { initial: Announcement | null
           <Field label="Termina (opcional)" htmlFor="an-end">
             <Input id="an-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
           </Field>
+        </div>
+        <Field label="Público-alvo" htmlFor="an-audience">
+          <Input id="an-audience" value={audience} onChange={(e) => setAudience(e.target.value)} maxLength={150} placeholder="Vazio = todos os estudantes · ou o nome exato da instituição" />
+        </Field>
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Pré-visualização (como o estudante vê)</p>
+          <div className={`flex items-start gap-3 rounded-xl px-4 py-3 ring-1 ${style.box}`}>
+            <Icon name={style.icon} size={18} className={`mt-0.5 shrink-0 ${style.iconColor}`} />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">{title || "Título do anúncio"}</p>
+              {body && <p className="mt-0.5 text-sm opacity-80">{body}</p>}
+            </div>
+          </div>
         </div>
       </form>
     </Modal>
