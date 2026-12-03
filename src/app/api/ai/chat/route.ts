@@ -7,6 +7,7 @@ import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
 import { ensureConversation, saveMessage } from "@/lib/ai/history";
+import { aiRequest, attemptGuard, orderProviders } from "@/lib/ai/resilience";
 
 /*
  * POST /api/ai/chat — conversa com a AULORA AI, resposta em streaming de texto simples.
@@ -94,34 +95,26 @@ export async function POST(request: Request) {
   if (!auth.user) {
     return jsonError(401, "Precisas de ter sessão iniciada para usar a AULORA AI.");
   }
-  if (await isSuspended()) return jsonError(403, "A tua conta está suspensa.");
+  // Verificações em paralelo (cada ida à base de dados custa tempo antes da 1.ª palavra).
+  const [suspended, body, settings] = await Promise.all([isSuspended(), request.json().catch(() => null), getAppSettings()]);
+  if (suspended) return jsonError(403, "A tua conta está suspensa.");
 
   // 2) Pedido válido
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "Pedido inválido.");
-  }
+  if (body === null) return jsonError(400, "Pedido inválido.");
   const history = parseMessages(body);
   if (!history) return jsonError(400, "Pedido inválido.");
 
   // 3) Pelo menos um fornecedor configurado
-  const providers = getAiProviders((await getAppSettings()).aiChain.text);
+  const providers = getAiProviders(settings.aiChain.text);
   if (!providers.length) {
     console.error("[AULORA AI] Nenhuma chave configurada (GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY ou OPENAI_API_KEY).");
     return jsonError(503, "A AULORA AI ainda não está configurada neste servidor.");
   }
 
   // Limite por hora definido no painel de admin (0 = AI desligada).
-  const settings = await getAppSettings();
   if (settings.maintenance.enabled) return jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.");
   if (!settings.modules.ai) return jsonError(503, "A AULORA AI está temporariamente desligada.");
   if (settings.aiMessagesPerHour === 0) return jsonError(503, "A AULORA AI está temporariamente desligada.");
-  if (await aiQuotaExceeded(supabase, auth.user.id, settings.aiMessagesPerHour)) {
-    return jsonError(429, "Atingiste o limite de mensagens por hora. Tenta novamente mais tarde.");
-  }
-
   const metaName = auth.user.user_metadata?.full_name;
   const displayName = typeof metaName === "string" && metaName.trim() ? metaName.trim() : "Estudante";
   const userId = auth.user.id;
@@ -129,13 +122,13 @@ export async function POST(request: Request) {
 
   // Contexto académico + conversa onde gravar (o histórico é opcional: se falhar, a conversa continua).
   const requestedId = (body as { conversationId?: unknown }).conversationId;
-  const [context, conversationId] = await Promise.all([
-    buildAcademicContext(displayName),
-    ensureConversation(supabase, userId, requestedId, question).then(async (id) => {
-      if (id) await saveMessage(supabase, userId, id, "user", question);
-      return id;
-    }),
-  ]);
+  // O limite por hora e o contexto académico em paralelo; a conversa só se grava se o limite permitir.
+  const [overQuota, context] = await Promise.all([aiQuotaExceeded(supabase, userId, settings.aiMessagesPerHour), buildAcademicContext(displayName)]);
+  if (overQuota) return jsonError(429, "Atingiste o limite de mensagens por hora. Tenta novamente mais tarde.");
+  const conversationId = await ensureConversation(supabase, userId, requestedId, question).then(async (id) => {
+    if (id) await saveMessage(supabase, userId, id, "user", question);
+    return id;
+  });
 
   const encoder = new TextEncoder();
 
@@ -144,11 +137,15 @@ export async function POST(request: Request) {
       let answer = ""; // só o texto do modelo (sem avisos), para o histórico
       const send = (text: string) => controller.enqueue(encoder.encode(text));
       try {
-        for (const provider of providers) {
+        const req = aiRequest();
+        for (const provider of orderProviders(providers)) {
+          const attempt = req.next();
+          const guard = attemptGuard(request.signal);
         const t0 = Date.now();
           let sentAny = false;
           try {
-            const finishReason = await streamFrom(provider, history, context, userId, request.signal, (t) => {
+            const finishReason = await streamFrom(provider, history, context, userId, guard.signal, (t) => {
+              guard.touch();
               sentAny = true;
               answer += t;
               send(t);
@@ -159,12 +156,14 @@ export async function POST(request: Request) {
             } else if (finishReason === "length") {
               send("\n\n_(Resposta interrompida por ser demasiado longa. Pede-me para continuar.)_");
             }
-            await logAiRequest(supabase, "chat", provider, true, Date.now() - t0);
+            guard.clear();
+            await logAiRequest(supabase, "chat", provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
             return;
           } catch (error) {
+            guard.clear();
             if (request.signal.aborted) return; // O estudante parou a resposta.
             logProviderError(provider, error);
-            await logAiRequest(supabase, "chat", provider, false, Date.now() - t0, error);
+            await logAiRequest(supabase, "chat", provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
             if (sentAny) {
               send("\n\n⚠ Ligação interrompida. Tenta novamente.");
               return;

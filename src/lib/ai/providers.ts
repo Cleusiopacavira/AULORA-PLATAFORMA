@@ -1,6 +1,7 @@
 import "server-only";
 import OpenAI from "openai";
 import { AI_LIMITS, type AiProvider } from "./config";
+import { noteResult, type AiRequestMeta } from "./resilience";
 
 /** Cliente (SDK da OpenAI) para qualquer fornecedor compatível. Sem novas tentativas: em caso de falha passa-se ao seguinte. */
 export function aiClient(provider: AiProvider): OpenAI {
@@ -27,25 +28,38 @@ export function adaptMessages(
   return [merged, ...messages.filter((m) => !isSystem(m))];
 }
 
-type RpcCapable = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<unknown> };
+type RpcCapable = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { code?: string } | null } | unknown> };
 export type AiRoute = "chat" | "plan" | "flashcards" | "kamba" | "kamba_chat" | "lab" | "research";
 
+/** false depois de se saber que o registo por pedido (SQL 19) ainda não existe nesta base de dados. */
+let perRequestLog = true;
+
 /**
- * Regista um pedido à AI (fornecedor, modelo, ok/erro, tempo) para o painel de admin.
- * Nunca guarda o conteúdo e nunca falha: se o registo não existir ou der erro, segue em frente.
+ * Regista uma tentativa à AI (fornecedor, modelo, ok/erro, tempo) para o painel de admin e
+ * atualiza a pausa automática do fornecedor. Com `meta`, agrupa as tentativas do mesmo pedido
+ * (SQL 19) — assim a Saúde da AI distingue "estudante sem resposta" de "fornecedor falhou e o
+ * seguinte respondeu". Nunca guarda o conteúdo e nunca falha.
  */
-export async function logAiRequest(supabase: RpcCapable, route: AiRoute, provider: AiProvider, ok: boolean, ms: number, error?: unknown) {
+export async function logAiRequest(supabase: RpcCapable, route: AiRoute, provider: AiProvider, ok: boolean, ms: number, error?: unknown, meta?: AiRequestMeta) {
+  noteResult(provider, ok, error);
   try {
     const message =
       error instanceof OpenAI.APIError ? `${error.status ?? ""} ${error.message}`.trim() : error instanceof Error ? error.message : error ? String(error) : null;
-    await supabase.rpc("log_ai_request", {
+    const base = {
       p_route: route,
       p_provider: provider.id,
       p_model: provider.model,
       p_ok: ok,
       p_ms: Math.max(0, Math.round(ms)),
       p_error: message ? message.slice(0, 300) : null,
-    });
+    };
+    if (meta && perRequestLog) {
+      const r = (await supabase.rpc("log_ai_request2", { ...base, p_request: meta.requestId, p_attempt: meta.attempt })) as { error?: { code?: string } | null };
+      if (!r?.error) return;
+      if (!["PGRST202", "42883"].includes(r.error.code ?? "")) return;
+      perRequestLog = false; // SQL 19 em falta: usa o registo antigo
+    }
+    await supabase.rpc("log_ai_request", base);
   } catch {
     /* sem registo */
   }

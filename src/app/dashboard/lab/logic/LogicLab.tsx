@@ -38,7 +38,7 @@ function Bit({ on, onClick, label }: { on: boolean; onClick?: () => void; label:
 
 function Truth({ inputs, columns, rows }: { inputs: string[]; columns: { id: string; label: string }[]; rows: { inputs: boolean[]; outputs: Record<string, boolean> }[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-max text-center font-mono text-sm">
         <thead>
           <tr className="text-xs text-slate-500">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { etaText } from "@/lib/downtime";
+import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import type { DowntimeKind } from "@/lib/settings";
 
 /** Página mostrada aos estudantes quando o modo de manutenção está ligado (Painel admin → Definições). */
@@ -10,6 +11,8 @@ export function MaintenanceScreen({ message, kind = "maintenance", until = null 
   const eta = etaText(until);
   return (
     <main className="flex min-h-screen items-center justify-center bg-nevoa px-5 py-12">
+      {/* Quando a equipa desliga a manutenção, o painel volta sozinho. */}
+      <RealtimeRefresh tables={["app_settings"]} />
       <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center ring-1 ring-slate-200">
         <div className="flex justify-center">
           <Logo />

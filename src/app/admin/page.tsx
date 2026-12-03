@@ -12,6 +12,7 @@ import { TrendChart } from "@/components/admin/TrendChart";
 import { Card, Delta, EmptyState, ErrorState, HealthBadge, PageHeader, SegmentedLinks, StatCard, formatDate, number, percent, relativeTime, initials } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 import { LegacyOverview } from "./LegacyOverview";
+import { Suspense } from "react";
 import { getAppSettings } from "@/lib/settings";
 import { etaText } from "@/lib/downtime";
 
@@ -33,26 +34,18 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
   const days = PERIODS.find((p) => String(p) === sp.p) ?? 30;
   const now = new Date();
 
-  const [ovRes, modRes, recentRes, auditRes, services] = access.preview
+  const [ovRes, modRes, recentRes, auditRes] = access.preview
     ? [
         { data: demoOverview(now, days), error: null },
         { data: { today: "", modules: DEMO_MODULES }, error: null },
         { data: demoUsers(now).slice(0, 5).map((u) => ({ ...u, last_active: null })), error: null },
         { data: [], error: null },
-        [
-          { key: "db", name: "Base de dados", status: "ok" as const, detail: "Exemplo." },
-          { key: "auth", name: "Autenticação", status: "ok" as const, detail: "Exemplo." },
-          { key: "storage", name: "Armazenamento", status: "ok" as const, detail: "Exemplo." },
-          { key: "ai", name: "Motor AULORA AI", status: "degraded" as const, detail: "Exemplo: 2 falhas em 20 pedidos." },
-          { key: "push", name: "Notificações push (configuração)", status: "ok" as const, detail: "Exemplo." },
-        ],
       ]
     : await Promise.all([
         getOverview(days),
         can(access, "modules") ? getModuleOverview() : Promise.resolve({ data: null, error: null }),
         can(access, "users") ? listUsers2({ limit: 5, offset: 0 }) : Promise.resolve({ data: null, error: null }),
         can(access, "audit") ? searchAudit({ limit: 6, offset: 0 }) : Promise.resolve({ data: null, error: null }),
-        checkServices(),
       ]);
 
   if (!ovRes.data) return <ErrorState message="Não foi possível carregar a visão geral. Tenta recarregar a página." />;
@@ -152,7 +145,7 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
       </section>
 
       {/* Gráficos */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Crescimento de utilizadores" action={<span className="text-xs text-slate-500">total acumulado</span>}>
           <div className="px-5 pb-5 pt-6">
             <TrendChart data={o.series.map((d) => ({ day: d.day, value: d.users }))} unit={["utilizador", "utilizadores"]} caption="Utilizadores registados (acumulado) por dia" />
@@ -195,7 +188,7 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {can(access, "modules") && (
           <Card title="Utilização dos módulos" action={<Link href="/admin/modules" className="text-sm font-medium text-eletrico hover:underline">Detalhe</Link>}>
             <p className="px-5 text-xs text-slate-500">Utilizadores distintos com uso de cada módulo nos últimos 30 dias.</p>
@@ -208,21 +201,10 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card title="Estado da plataforma" className="lg:col-span-1">
-          <ul className="divide-y divide-slate-100 px-5 pb-3">
-            {services.map((s) => (
-              <li key={s.key} className="py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium">{s.name}</span>
-                  <HealthBadge status={s.status} />
-                </div>
-                <p className="mt-0.5 text-xs text-slate-500">{s.detail}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">Verificado agora, a partir do servidor.</p>
-        </Card>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <Suspense fallback={<ServicesSkeleton />}>
+          <ServicesCard preview={access.preview} />
+        </Suspense>
 
         {can(access, "users") && (
           <Card title="Registos recentes" action={<Link href="/admin/users" className="text-sm font-medium text-eletrico hover:underline">Ver todos</Link>}>
@@ -296,5 +278,46 @@ function HBars({ rows, unit }: { rows: { name: string; value: number }[]; unit: 
         </li>
       ))}
     </ol>
+  );
+}
+
+/* Estado dos serviços: verificações de rede reais (podem demorar) — carregam à parte para não atrasar a página. */
+async function ServicesCard({ preview }: { preview: boolean }) {
+  const services = preview
+    ? [
+        { key: "db", name: "Base de dados", status: "ok" as const, detail: "Exemplo." },
+        { key: "auth", name: "Autenticação", status: "ok" as const, detail: "Exemplo." },
+        { key: "storage", name: "Armazenamento", status: "ok" as const, detail: "Exemplo." },
+        { key: "ai", name: "Motor AULORA AI", status: "degraded" as const, detail: "Exemplo: 2 falhas em 20 pedidos." },
+        { key: "push", name: "Notificações push (configuração)", status: "ok" as const, detail: "Exemplo." },
+      ]
+    : await checkServices();
+  return (
+    <Card title="Estado da plataforma" className="lg:col-span-1">
+      <ul className="divide-y divide-slate-100 px-5 pb-3">
+        {services.map((s) => (
+          <li key={s.key} className="py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium">{s.name}</span>
+              <HealthBadge status={s.status} />
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">{s.detail}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400">Verificado agora, a partir do servidor.</p>
+    </Card>
+  );
+}
+
+function ServicesSkeleton() {
+  return (
+    <Card title="Estado da plataforma" className="lg:col-span-1">
+      <ul className="animate-pulse space-y-4 px-5 pb-5 pt-2" aria-label="A verificar os serviços">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <li key={i} className="h-9 rounded-lg bg-slate-100" />
+        ))}
+      </ul>
+    </Card>
   );
 }

@@ -14,7 +14,9 @@ import { MODULE_KEYS, getAppSettings } from "@/lib/settings";
 async function touchActivity() {
   try {
     const supabase = await createClient();
-    await supabase.rpc("touch_activity");
+    const { error } = await supabase.rpc("touch_activity");
+    // Função em falta = SQL 15 por executar; outros erros ficam no registo do servidor.
+    if (error && !["PGRST202", "42883"].includes(error.code ?? "")) console.error("[AULORA] touch_activity:", error.message);
   } catch {
     /* sem registo */
   }

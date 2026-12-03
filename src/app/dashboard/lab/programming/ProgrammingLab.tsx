@@ -214,11 +214,11 @@ export function ProgrammingLab({
         </section>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Editor */}
         <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/80">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-2">
-            <div role="tablist" aria-label="Ficheiros" className="flex overflow-x-auto">
+            <div role="tablist" aria-label="Ficheiros" className="flex relative overflow-x-auto">
               {TABS.map((t) => (
                 <button
                   key={t}

@@ -6,6 +6,7 @@ import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { createClient } from "@/lib/supabase/server";
 import { getAppSettings } from "@/lib/settings";
+import { aiRequest, attemptGuard, orderProviders } from "@/lib/ai/resilience";
 
 /*
  * Pedido de texto em streaming ao MESMO motor da AULORA AI (mesma cadeia de fornecedores,
@@ -23,8 +24,8 @@ export async function aiGuard(module?: "lab" | "research") {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: jsonError(401, "Precisas de ter sessão iniciada.") } as const;
-  if (await isSuspended()) return { error: jsonError(403, "A tua conta está suspensa.") } as const;
-  const settings = await getAppSettings();
+  const [suspended, settings] = await Promise.all([isSuspended(), getAppSettings()]);
+  if (suspended) return { error: jsonError(403, "A tua conta está suspensa.") } as const;
   if (settings.maintenance.enabled) return { error: jsonError(503, "A AULORA está em manutenção. Tenta daqui a pouco.") } as const;
   if (!settings.modules.ai || settings.aiMessagesPerHour === 0) return { error: jsonError(503, "A AULORA AI está temporariamente desligada.") } as const;
   if (module && !settings.modules[module]) return { error: jsonError(503, `O AULORA ${module === "lab" ? "Lab" : "Research"} está temporariamente desligado.`) } as const;
@@ -79,22 +80,28 @@ export function streamAiResponse(opts: {
     async start(controller) {
       const send = (t: string) => controller.enqueue(encoder.encode(t));
       try {
-        for (const provider of ctx.providers) {
+        const req = aiRequest();
+        for (const provider of orderProviders(ctx.providers)) {
+          const attempt = req.next();
+          const guard = attemptGuard(signal);
           const t0 = Date.now();
           let sentAny = false;
           try {
-            const finish = await streamFrom(provider, system, turns, maxTokens, ctx.userId, signal, (t) => {
+            const finish = await streamFrom(provider, system, turns, maxTokens, ctx.userId, guard.signal, (t) => {
+              guard.touch();
               sentAny = true;
               send(t);
             });
             if (!sentAny) throw new Error("resposta vazia");
             if (finish === "length") send("\n\n_(Resposta interrompida. Pede para continuar.)_");
-            await logAiRequest(ctx.supabase, route, provider, true, Date.now() - t0);
+            guard.clear();
+            await logAiRequest(ctx.supabase, route, provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
             return;
           } catch (error) {
+            guard.clear();
             if (signal.aborted) return;
             logProviderError(provider, error);
-            await logAiRequest(ctx.supabase, route, provider, false, Date.now() - t0, error);
+            await logAiRequest(ctx.supabase, route, provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
             if (sentAny) {
               send("\n\n⚠ Ligação interrompida. Tenta novamente.");
               return;

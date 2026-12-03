@@ -395,3 +395,19 @@ export async function deleteAssessment(id: string): Promise<ActionResult> {
   refresh();
   return { ok: true };
 }
+
+/* ======================= ATIVIDADE ======================= */
+
+/**
+ * Marca o dia de hoje como dia ativo (estatísticas de retenção do painel de admin).
+ * Chamado pelo browser uma vez por dia e quando a app volta a ficar visível — conta também quem
+ * mantém o separador ou a app aberta durante dias. Repetir no mesmo dia não faz nada.
+ */
+export async function pingActivity(): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { ok: false };
+  const { error } = await supabase.rpc("touch_activity");
+  if (error && !["PGRST202", "42883"].includes(error.code ?? "")) console.error("[AULORA] touch_activity:", error.message);
+  return { ok: !error };
+}

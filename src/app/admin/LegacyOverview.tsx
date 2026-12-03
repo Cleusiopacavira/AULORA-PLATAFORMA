@@ -6,6 +6,7 @@ import { DEMO_FUNNEL, DEMO_INSTITUTIONS, DEMO_STATS, demoAiByDay, demoSignups, d
 import { DailyBarChart } from "@/components/admin/DailyBarChart";
 import { Card, ErrorState, KpiCard, UserBadges, initials, number, percent, relativeTime } from "@/components/admin/ui";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { getRetention } from "@/lib/admin/modules";
 
 /** Visão geral anterior: usada enquanto o SQL 18 não foi executado. */
 export async function LegacyOverview() {
@@ -31,6 +32,9 @@ export async function LegacyOverview() {
         getTopInstitutions(6),
         getAiMessagesByDay(30),
       ]);
+  // Ativos = dias com atividade registada (SQL 15). O "último login" do Supabase só muda quando
+  // alguém volta a fazer login, por isso não conta quem mantém a sessão aberta.
+  const retention = access.preview ? null : (await getRetention()).data;
 
   if (!statsRes.data || !signupsRes.data) {
     return <ErrorState message="Não foi possível carregar as estatísticas. Tenta recarregar a página." />;
@@ -74,12 +78,17 @@ export async function LegacyOverview() {
 
       <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard icon="user" label="Utilizadores" value={number(s.users_total)} detail={`+${number(s.users_new_7d)} nos últimos 7 dias`} />
-        <KpiCard icon="trendingUp" label="Ativos (7 dias)" value={number(s.users_active_7d)} detail={`${percent(s.users_active_7d, s.users_total)}% do total`} />
+        <KpiCard
+          icon="trendingUp"
+          label="Ativos (7 dias)"
+          value={number(retention ? retention.wau : s.users_active_7d)}
+          detail={retention ? `${percent(retention.wau, s.users_total)}% do total · ${number(retention.dau)} hoje` : `${percent(s.users_active_7d, s.users_total)}% do total (por último login)`}
+        />
         <KpiCard icon="check" label="Email confirmado" value={`${percent(s.users_confirmed, s.users_total)}%`} detail={`${number(s.users_total - s.users_confirmed)} por confirmar`} />
         <KpiCard icon="shield" label="Suspensos" value={number(s.users_suspended)} detail={`${number(s.admins)} ${s.admins === 1 ? "admin" : "admins"}`} tone={s.users_suspended ? "alert" : "default"} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card
           title="Novos registos por dia"
           action={<span className="text-sm text-slate-500"><span className="font-semibold tabular-nums text-noite">{number(total30)}</span> em 30 dias</span>}
@@ -121,7 +130,7 @@ export async function LegacyOverview() {
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Funil de ativação: barras horizontais (comparar etapas = magnitude) */}
         <Card title="Funil de ativação" className="lg:col-span-2">
           {steps.length === 0 ? (

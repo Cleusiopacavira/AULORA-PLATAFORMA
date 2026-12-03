@@ -84,7 +84,7 @@ export default async function AdminRetentionPage() {
       </div>
 
       {freq && (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <Card title="Registados vs. ativos">
             <div className="space-y-3 px-5 pb-5 text-sm">
               <p className="flex items-baseline justify-between">
@@ -126,7 +126,7 @@ export default async function AdminRetentionPage() {
 
       <Card title="Voltam depois de se registarem?">
         <p className="px-5 text-sm text-slate-500">De quem se registou em cada semana, quantos voltaram a usar a AULORA 1, 2, 3 e 4 semanas depois.</p>
-        <div className="overflow-x-auto px-5 pb-5 pt-3">
+        <div className="relative overflow-x-auto px-5 pb-5 pt-3">
           <table className="w-full min-w-[560px] text-sm">
             <thead className="text-xs uppercase tracking-wide text-slate-400">
               <tr>
@@ -155,7 +155,7 @@ export default async function AdminRetentionPage() {
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Módulos mais usados (30 dias)">
           <ul className="space-y-3 px-5 pb-5">
             {MODULES.sort((a, b) => r.modules_30d[b[0]] - r.modules_30d[a[0]]).map(([key, label]) => (

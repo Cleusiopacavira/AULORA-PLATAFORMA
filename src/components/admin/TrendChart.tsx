@@ -45,7 +45,7 @@ export function TrendChart({
   }
 
   return (
-    <div>
+    <div className="relative min-w-0">
       <div className="flex gap-3">
         <div className="flex flex-col justify-between text-right text-[11px] tabular-nums text-slate-400" style={{ height: H }} aria-hidden>
           {ticks.map((t) => (
@@ -99,7 +99,8 @@ export function TrendChart({
         <span>{data.length > 2 && label(data[Math.floor(data.length / 2)].day)}</span>
         <span>{data.length > 1 && label(data[data.length - 1].day)}</span>
       </div>
-      <table className="sr-only">
+      <div className="sr-only">
+        <table>
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -116,6 +117,7 @@ export function TrendChart({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

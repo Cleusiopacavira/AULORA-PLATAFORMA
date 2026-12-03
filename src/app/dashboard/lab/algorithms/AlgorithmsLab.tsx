@@ -325,7 +325,7 @@ function DataStructures() {
         ))}
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-xl bg-slate-50 p-4">
+      <div className="mt-5 relative overflow-x-auto rounded-xl bg-slate-50 p-4">
         {items.length === 0 ? (
           <p className="text-sm text-slate-400">Vazia.</p>
         ) : kind === "stack" ? (

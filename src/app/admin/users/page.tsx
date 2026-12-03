@@ -161,7 +161,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           ) : (
             <>
               {/* Computador: tabela */}
-              <div className="hidden overflow-x-auto md:block">
+              <div className="hidden relative overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-y border-slate-100 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                     <tr>

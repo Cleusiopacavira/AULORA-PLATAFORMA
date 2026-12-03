@@ -1,5 +1,7 @@
 "use client";
 
+import { ActivityPing } from "./ActivityPing";
+import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -292,6 +294,8 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen bg-nevoa text-noite">
+      {!preview && <ActivityPing />}
+      {!preview && <RealtimeRefresh />}
       {/* ===== Barra lateral (computador), recolhível ===== */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white transition-[width] duration-200 md:flex ${

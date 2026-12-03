@@ -6,6 +6,7 @@ import { PLAN_LIMITS, parsePlanJson, sanitizePlanItems, type PlanItem } from "@/
 import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
+import { aiRequest, orderProviders, timeoutSignal, TEXT_TIMEOUT_MS } from "@/lib/ai/resilience";
 
 /*
  * POST /api/ai/plan — transforma um plano de estudo escrito pela AULORA AI numa lista de
@@ -75,7 +76,9 @@ export async function POST(request: Request) {
 
   const context = `Calendário (fuso de Luanda):\n${calendar}\n\nDisciplinas do estudante:\n${subjectList}`;
 
-  for (const provider of providers) {
+  const req = aiRequest();
+  for (const provider of orderProviders(providers)) {
+    const attempt = req.next();
         const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
@@ -91,15 +94,15 @@ export async function POST(request: Request) {
           ? { reasoning_effort: AI_REASONING_EFFORT, max_completion_tokens: 6000, safety_identifier: auth.user.id }
           : { max_tokens: 6000, temperature: 0 , ...provider.extra }),
       };
-      const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
+      const completion = await aiClient(provider).chat.completions.create(params, { signal: timeoutSignal(request.signal, TEXT_TIMEOUT_MS) });
       const content = completion.choices[0]?.message?.content ?? "";
       const items: PlanItem[] = sanitizePlanItems(parsePlanJson(content), todayKey, subjectIds);
-      await logAiRequest(supabase, "plan", provider, true, Date.now() - t0);
+      await logAiRequest(supabase, "plan", provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
       return Response.json({ items, subjects: subjects ?? [] }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
-            await logAiRequest(supabase, "plan", provider, false, Date.now() - t0, error);
+            await logAiRequest(supabase, "plan", provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
     }
   }
 

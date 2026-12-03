@@ -24,7 +24,7 @@ export function Markdown({ text }: { text: string }) {
       while (i < lines.length && !lines[i].trimStart().startsWith("```")) code.push(lines[i++]);
       i++;
       blocks.push(
-        <pre key={key++} className="overflow-x-auto rounded-xl bg-tinta p-4 text-[13px] leading-6 text-slate-100">
+        <pre key={key++} className="relative overflow-x-auto rounded-xl bg-tinta p-4 text-[13px] leading-6 text-slate-100">
           <code>{code.join("\n")}</code>
         </pre>
       );
@@ -37,9 +37,9 @@ export function Markdown({ text }: { text: string }) {
       const html = renderMath(mathBlock.expr, true);
       blocks.push(
         html ? (
-          <div key={key++} className="overflow-x-auto whitespace-normal py-1" dangerouslySetInnerHTML={{ __html: html }} />
+          <div key={key++} className="relative overflow-x-auto whitespace-normal py-1" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
-          <pre key={key++} className="overflow-x-auto rounded-xl bg-slate-50 p-3 text-[13px]">
+          <pre key={key++} className="relative overflow-x-auto rounded-xl bg-slate-50 p-3 text-[13px]">
             {mathBlock.expr}
           </pre>
         )
@@ -75,7 +75,7 @@ export function Markdown({ text }: { text: string }) {
       const rows: string[][] = [];
       while (i < lines.length && isTableRow(lines[i])) rows.push(cells(lines[i++]));
       blocks.push(
-        <div key={key++} className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
+        <div key={key++} className="relative overflow-x-auto rounded-xl ring-1 ring-slate-200">
           <table className="w-full whitespace-normal text-left text-sm">
             <thead className="bg-slate-50 text-noite">
               <tr>

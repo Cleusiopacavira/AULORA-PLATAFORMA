@@ -71,7 +71,7 @@ export default async function AdminModulesPage({ searchParams }: PageProps<"/adm
 
       {overview && (
         <Card title="Todos os módulos">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm">
               <thead className="border-y border-slate-100 bg-slate-50/70">
                 <tr>

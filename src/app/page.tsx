@@ -384,7 +384,7 @@ export default function Home() {
                 Cada módulo alimenta o outro: os testes que o Kamba encontra vão para a agenda, a Revisão acelera antes deles e os lembretes chegam ao teu telemóvel.
               </p>
             </div>
-            <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
+            <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-4 relative overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
               {FEATURES.map((f, i) => (
                 <article
                   key={f.title}

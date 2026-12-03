@@ -40,7 +40,7 @@ export function SupportDesk({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,380px)_1fr]">
       <ul className="space-y-2" aria-label="Pedidos">
         {tickets.map((t) => {
           const active = t.id === selected;

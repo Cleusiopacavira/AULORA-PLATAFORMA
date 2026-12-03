@@ -5,6 +5,7 @@ import { adaptMessages, aiClient, aiQuotaExceeded, logProviderError, logAiReques
 import { REVIEW_LIMITS, sanitizeCards } from "@/lib/review/cards";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
+import { aiRequest, orderProviders, timeoutSignal, TEXT_TIMEOUT_MS } from "@/lib/ai/resilience";
 
 /*
  * POST /api/ai/flashcards — a AULORA AI propõe cartões de revisão a partir de apontamentos
@@ -78,7 +79,9 @@ export async function POST(request: Request) {
     .join("\n\n");
   const userContent = isNotes ? `Apontamentos do estudante:\n"""\n${source}\n"""` : `Tema: """${source}"""`;
 
-  for (const provider of providers) {
+  const req = aiRequest();
+  for (const provider of orderProviders(providers)) {
+    const attempt = req.next();
         const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
@@ -94,15 +97,15 @@ export async function POST(request: Request) {
           ? { reasoning_effort: AI_REASONING_EFFORT, max_completion_tokens: 6000, safety_identifier: auth.user.id }
           : { max_tokens: 6000, temperature: 0.4 , ...provider.extra }),
       };
-      const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
+      const completion = await aiClient(provider).chat.completions.create(params, { signal: timeoutSignal(request.signal, TEXT_TIMEOUT_MS) });
       const cards = sanitizeCards(completion.choices[0]?.message?.content ?? "", count);
       if (!cards.length) throw new Error("resposta sem cartões");
-      await logAiRequest(supabase, "flashcards", provider, true, Date.now() - t0);
+      await logAiRequest(supabase, "flashcards", provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
       return Response.json({ cards }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
-            await logAiRequest(supabase, "flashcards", provider, false, Date.now() - t0, error);
+            await logAiRequest(supabase, "flashcards", provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
     }
   }
 

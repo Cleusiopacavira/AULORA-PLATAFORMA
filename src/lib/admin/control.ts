@@ -148,3 +148,16 @@ export const getAiByRoute = (hours = 168) => rpc<AiRouteRow[]>("admin_ai_by_rout
 
 export type Frequency = { registered: number; active_30d: number; buckets: { label: string; value: number }[] };
 export const getActivityFrequency = () => rpc<Frequency>("admin_activity_frequency");
+
+export type AiOutcomes = {
+  requests: number;
+  answered: number;
+  recovered: number;
+  unanswered: number;
+  attempts: number;
+  failed_attempts: number;
+  avg_ms: number | null;
+  p95_ms: number | null;
+  tracked: boolean;
+};
+export const getAiOutcomes = (hours = 24) => rpc<AiOutcomes>("admin_ai_outcomes", { p_hours: hours });

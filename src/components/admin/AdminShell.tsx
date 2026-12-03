@@ -11,6 +11,7 @@ import type { Alerts } from "@/lib/admin/control";
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, allowed, isAdminActive } from "./nav";
 import { AdminFeedbackProvider } from "./feedback";
 import { CommandPalette } from "./CommandPalette";
+import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 
 const COLLAPSED_KEY = "aulora-admin-collapsed";
 
@@ -284,6 +285,8 @@ export function AdminShell({
         </section>
       </div>
       <CommandPalette role={role} areas={areas} />
+      {/* Alterações de outros admins (definições, anúncios) aparecem sem recarregar. */}
+      {!preview && <RealtimeRefresh />}
     </AdminFeedbackProvider>
   );
 }

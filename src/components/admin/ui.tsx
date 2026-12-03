@@ -93,7 +93,7 @@ export function UserBadges({ role, suspended, confirmed }: { role: AdminRole | n
 
 export function Card({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl bg-white ring-1 ring-slate-200/80 ${className}`}>
+    <section className={`min-w-0 rounded-2xl bg-white ring-1 ring-slate-200/80 ${className}`}>
       {title && (
         <div className="flex items-center justify-between gap-4 px-5 pb-2 pt-5">
           <h2 className="text-base font-semibold">{title}</h2>

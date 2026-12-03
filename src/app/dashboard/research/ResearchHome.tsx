@@ -136,7 +136,7 @@ export function ResearchHome({
             <p className="mt-1 max-w-sm text-sm text-slate-500">Começa por criar um trabalho: definimos contigo o problema, a pergunta e os objetivos.</p>
           </div>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {projects.map((p) => (
               <li key={p.id}>
                 <Link href={`/dashboard/research/${p.id}`} className="group block h-full rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 transition hover:ring-eletrico/40">

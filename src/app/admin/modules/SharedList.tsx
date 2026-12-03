@@ -56,7 +56,7 @@ export function SharedList({ items, query, error, preview }: { items: SharedNote
       {items.length === 0 ? (
         <p className="mt-5 text-sm text-slate-400">{query ? "Nada encontrado." : "Ainda não há explicações partilhadas."}</p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-slate-400">
               <tr>

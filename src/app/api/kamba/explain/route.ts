@@ -6,6 +6,7 @@ import { addDays, dayKey, keyToDate } from "@/lib/academic/format";
 import { KAMBA_LIMITS, sanitizeKamba } from "@/lib/kamba/result";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
+import { aiRequest, orderProviders, timeoutSignal, VISION_TIMEOUT_MS } from "@/lib/ai/resilience";
 
 /*
  * POST /api/kamba/explain — o Kamba lê uma foto do quadro/caderno e devolve explicação, resumo,
@@ -98,7 +99,9 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n\n");
 
-  for (const provider of providers) {
+  const req = aiRequest();
+  for (const provider of orderProviders(providers)) {
+    const attempt = req.next();
         const t0 = Date.now();
     try {
       const role = provider.openaiExtras ? ("developer" as const) : ("system" as const);
@@ -121,7 +124,7 @@ export async function POST(request: Request) {
           : { max_tokens: 6000, temperature: 0.3 , ...provider.extra }),
       };
       const started = Date.now();
-      const completion = await aiClient(provider).chat.completions.create(params, { signal: request.signal });
+      const completion = await aiClient(provider).chat.completions.create(params, { signal: timeoutSignal(request.signal, VISION_TIMEOUT_MS) });
       const raw = completion.choices[0]?.message?.content ?? "";
       const result = sanitizeKamba(raw, todayKey);
       // Só métricas (nunca o conteúdo): ajuda a perceber demoras e falhas.
@@ -129,7 +132,7 @@ export async function POST(request: Request) {
         `[AULORA kamba] ${provider.label} (${provider.model}) ${Date.now() - started} ms, fim=${completion.choices[0]?.finish_reason}, ${raw.length} car., ${completion.usage?.completion_tokens ?? "?"} tokens`
       );
       if (!result) throw new Error(`resposta sem JSON válido (fim=${completion.choices[0]?.finish_reason}, ${raw.length} car.)`);
-      await logAiRequest(supabase, "kamba", provider, true, Date.now() - t0);
+      await logAiRequest(supabase, "kamba", provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
       if (!result.legible) return jsonError(422, result.explanation || "Não consegui ler a foto. Tenta com mais luz e mais perto.");
 
       // Disciplina: a escolhida, ou a que o Kamba reconheceu (se o estudante a tiver).
@@ -160,7 +163,7 @@ export async function POST(request: Request) {
     } catch (error) {
       if (request.signal.aborted) return jsonError(499, "Pedido cancelado.");
       logProviderError(provider, error);
-            await logAiRequest(supabase, "kamba", provider, false, Date.now() - t0, error);
+            await logAiRequest(supabase, "kamba", provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
     }
   }
   return jsonError(503, "O Kamba não conseguiu ler a foto agora. Tenta novamente daqui a pouco.");

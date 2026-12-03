@@ -57,7 +57,7 @@ export default async function AdminSecurityPage() {
       />
 
       {staff && (
-        <section aria-label="Hierarquia" className="grid gap-4 md:grid-cols-3">
+        <section aria-label="Hierarquia" className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {(["super_admin", "admin", "support"] as const).map((r) => (
             <div key={r} className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
               <div className="flex items-center justify-between">
@@ -78,7 +78,7 @@ export default async function AdminSecurityPage() {
         </p>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="A tua verificação em dois passos">
           <div className="space-y-4 px-5 pb-5 text-sm leading-6 text-slate-600">
             {mine.enrolled ? (
@@ -161,7 +161,7 @@ export default async function AdminSecurityPage() {
 
       {!staff && (
       <Card title="Administradores">
-        <div className="overflow-x-auto px-5 pb-5">
+        <div className="relative overflow-x-auto px-5 pb-5">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-slate-400">
               <tr>

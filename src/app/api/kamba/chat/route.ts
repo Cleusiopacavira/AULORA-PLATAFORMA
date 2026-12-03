@@ -6,6 +6,7 @@ import { createThinkFilter } from "@/lib/ai/think-filter";
 import { isSuspended } from "@/lib/admin/student";
 import { getAppSettings } from "@/lib/settings";
 import { KAMBA_CHAT, kambaChatSystem, type KambaNoteContext } from "@/lib/kamba/chat";
+import { aiRequest, attemptGuard, orderProviders } from "@/lib/ai/resilience";
 
 /*
  * POST /api/kamba/chat — conversa com o Kamba sobre UMA explicação ("não percebi o passo 3").
@@ -112,23 +113,29 @@ export async function POST(request: Request) {
       let answer = "";
       const send = (t: string) => controller.enqueue(encoder.encode(t));
       try {
-        for (const provider of providers) {
+        const req = aiRequest();
+        for (const provider of orderProviders(providers)) {
+          const attempt = req.next();
+          const guard = attemptGuard(request.signal);
         const t0 = Date.now();
           let sentAny = false;
           try {
-            const finish = await streamFrom(provider, system, turns, userId, request.signal, (t) => {
+            const finish = await streamFrom(provider, system, turns, userId, guard.signal, (t) => {
+              guard.touch();
               sentAny = true;
               answer += t;
               send(t);
             });
             if (!sentAny) throw new Error("resposta vazia");
             if (finish === "length") send("\n\n_(Resposta interrompida. Pede-me para continuar.)_");
-            await logAiRequest(supabase, "kamba_chat", provider, true, Date.now() - t0);
+            guard.clear();
+            await logAiRequest(supabase, "kamba_chat", provider, true, Date.now() - t0, undefined, { requestId: req.id, attempt });
             return;
           } catch (error) {
+            guard.clear();
             if (request.signal.aborted) return;
             logProviderError(provider, error);
-            await logAiRequest(supabase, "kamba_chat", provider, false, Date.now() - t0, error);
+            await logAiRequest(supabase, "kamba_chat", provider, false, Date.now() - t0, error, { requestId: req.id, attempt });
             if (sentAny) {
               send("\n\n⚠ Ligação interrompida. Tenta novamente.");
               return;

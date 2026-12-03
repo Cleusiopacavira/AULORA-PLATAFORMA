@@ -24,7 +24,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-PT",
 export function StaffManager({ staff, canEdit, myEmail }: { staff: StaffMember[]; canEdit: boolean; myEmail: string }) {
   const [editing, setEditing] = useState<string | null>(null);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[820px] text-left text-sm">
         <thead className="border-y border-slate-100 bg-slate-50/70 text-xs uppercase tracking-wider text-slate-400">
           <tr>

@@ -41,9 +41,13 @@ const DEPLOY_URL = "https://api-cdn.deploy.com/api/v1";
 /** GLM (Z.ai, via deploy.com): raciocina em "max" por defeito; "low" responde muito mais depressa. */
 const DEPLOY_EXTRA = { reasoning_effort: "low" };
 
-/** O gpt-oss aceita esforço de raciocínio; "medium" melhora muito a matemática e os planos. */
+/**
+ * O gpt-oss aceita esforço de raciocínio. "low" (dez/2026): 1.ª palavra em ~0,5–0,9 s contra
+ * ~0,9–1,6 s em "medium". Pode subir-se com GROQ_REASONING=medium no ambiente.
+ */
 function groqExtra(model: string): Record<string, unknown> | undefined {
-  return model.startsWith("openai/gpt-oss") ? { reasoning_effort: "medium" } : undefined;
+  const effort = env("GROQ_REASONING") === "medium" ? "medium" : "low";
+  return model.startsWith("openai/gpt-oss") ? { reasoning_effort: effort } : undefined;
 }
 
 /** Endereço, chave e etiqueta de cada fornecedor (as chaves vêm SEMPRE do ambiente, nunca da base de dados). */

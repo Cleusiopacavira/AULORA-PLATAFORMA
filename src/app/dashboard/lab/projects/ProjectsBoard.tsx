@@ -162,7 +162,7 @@ export function ProjectsBoard({
           <p className="mt-1 max-w-sm text-sm text-slate-500">Cria um projeto aqui ou, no Programming Lab, carrega em «Guardar como projeto».</p>
         </div>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {shown.map((p) => (
             <li key={p.id} className="flex flex-col rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
               <div className="flex items-start justify-between gap-3">

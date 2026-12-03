@@ -37,7 +37,7 @@ export function DailyBarChart({
   const active = hover !== null ? data[hover] : null;
 
   return (
-    <div>
+    <div className="relative min-w-0">
       <div className="flex gap-3">
         {/* Eixo Y */}
         <div className="flex h-48 flex-col justify-between py-0 text-right text-[11px] tabular-nums text-slate-400" aria-hidden>
@@ -98,7 +98,8 @@ export function DailyBarChart({
         <span>{data.at(-1) && label(data.at(-1)!.day)}</span>
       </div>
 
-      <table className="sr-only">
+      <div className="sr-only">
+        <table>
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -115,6 +116,7 @@ export function DailyBarChart({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

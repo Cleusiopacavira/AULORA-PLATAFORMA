@@ -139,7 +139,7 @@ export function Workspace({
             </p>
           )}
         </div>
-        <div role="tablist" aria-label="Secções do trabalho" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+        <div role="tablist" aria-label="Secções do trabalho" className="flex gap-1 relative overflow-x-auto border-b border-slate-200">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -239,7 +239,7 @@ function PlanTab({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
       <section className="space-y-4 rounded-2xl bg-white p-5 ring-1 ring-slate-200/80 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Plano de investigação</h2>
@@ -556,7 +556,7 @@ function ChaptersTab({
   const auto = current ? sectionRole(current.title) === "auto" : false;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_1fr]">
       <aside className="space-y-3">
         <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200/80">
           <ol className="space-y-0.5">

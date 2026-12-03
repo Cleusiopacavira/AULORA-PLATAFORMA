@@ -217,7 +217,7 @@ export function MochilaBoard({
 
       {/* Filtros */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar por disciplina">
+        <div className="-mx-1 flex gap-1.5 relative overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar por disciplina">
           {[{ id: "all", name: "Todos" }, ...subjects, ...(materials.some((m) => !m.subject_id) && subjects.length ? [{ id: "none", name: "Sem disciplina" }] : [])].map((s) => (
             <button
               key={s.id}
@@ -252,13 +252,13 @@ export function MochilaBoard({
           </p>
         </div>
       ) : (
-        <ul className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((m) => {
             const kind = kindOfMime(m.mime_type);
             const style = KIND_STYLE[kind];
             const subject = m.subject_id ? subjectMap.get(m.subject_id) : undefined;
             return (
-              <li key={m.id} className="group flex gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200/80 transition hover:shadow-[0_12px_30px_rgba(11,27,63,0.08)]">
+              <li key={m.id} className="group flex min-w-0 gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200/80 transition hover:shadow-[0_12px_30px_rgba(11,27,63,0.08)]">
                 <button
                   type="button"
                   onClick={() => open(m, false)}

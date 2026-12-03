@@ -6,7 +6,7 @@ import { getAiProviders, getVisionProviders } from "@/lib/ai/config";
 import { getAppSettings } from "@/lib/settings";
 import { DailyBarChart } from "@/components/admin/DailyBarChart";
 import { Badge, Card, EmptyState, ErrorState, KpiCard, formatDateTime, number, percent, tableCell, tableHead } from "@/components/admin/ui";
-import { getAiByRoute, getAiErrors, type AiErrorRow, type AiRouteRow } from "@/lib/admin/control";
+import { getAiByRoute, getAiErrors, getAiOutcomes, type AiErrorRow, type AiOutcomes, type AiRouteRow } from "@/lib/admin/control";
 
 const ROUTE_LABEL: Record<string, string> = {
   chat: "AULORA AI · conversa",
@@ -51,6 +51,11 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
         { data: Array.from({ length: 14 }, (_, i) => ({ day: new Date(now.getTime() - (13 - i) * 86_400_000).toISOString().slice(0, 10), ok: 30 + ((i * 7) % 20), failed: i % 5 === 0 ? 3 : 0 })) as AiDay[], error: null },
       ]
     : await Promise.all([getAiHealth(hours), getAiByDay(14)]);
+  const outcomes: AiOutcomes | null = access.preview
+    ? { requests: 500, answered: 496, recovered: 38, unanswered: 4, attempts: 545, failed_attempts: 49, avg_ms: 1900, p95_ms: 5200, tracked: true }
+    : access.controlCenter
+      ? (await getAiOutcomes(hours)).data
+      : null;
   const [routesRes, errorsRes]: [{ data: AiRouteRow[] | null }, { data: AiErrorRow[] | null }] = access.preview
     ? [
         {
@@ -113,18 +118,50 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard icon="sparkles" label="Pedidos" value={number(total)} detail={hours === 24 ? "nas últimas 24 h" : "nos últimos 7 dias"} />
-        <KpiCard icon="check" label="Sucesso" value={total ? `${percent(total - failed, total)}%` : "—"} detail={`${number(failed)} falharam`} tone={total && failed / total > 0.15 ? "alert" : "default"} />
-        <KpiCard icon="clock" label="Tempo médio" value={avg ? `${(avg / 1000).toFixed(1).replace(".", ",")} s` : "—"} detail="até à resposta completa" />
-        <KpiCard icon="alert" label="Fornecedores em baixo" value={String(down.length)} detail={down.length ? "ver tabela" : "todos a responder"} tone={down.length ? "alert" : "default"} />
-      </div>
+      {outcomes?.tracked ? (
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <KpiCard
+              icon="check"
+              label="Pedidos respondidos"
+              value={outcomes.requests ? `${percent(outcomes.answered, outcomes.requests)}%` : "—"}
+              detail={`${number(outcomes.answered)} de ${number(outcomes.requests)} pedidos dos estudantes`}
+              tone={outcomes.requests && outcomes.unanswered / outcomes.requests > 0.05 ? "alert" : "default"}
+            />
+            <KpiCard icon="refresh" label="Recuperados pelo fallback" value={number(outcomes.recovered)} detail="um fornecedor falhou e o seguinte respondeu" />
+            <KpiCard icon="alert" label="Sem resposta" value={number(outcomes.unanswered)} detail="todos os fornecedores falharam" tone={outcomes.unanswered ? "alert" : "default"} />
+            <KpiCard
+              icon="clock"
+              label="Tempo de resposta"
+              value={outcomes.avg_ms ? `${(outcomes.avg_ms / 1000).toFixed(1).replace(".", ",")} s` : "—"}
+              detail={outcomes.p95_ms ? `p95 ${(outcomes.p95_ms / 1000).toFixed(1).replace(".", ",")} s · até à resposta completa` : "até à resposta completa"}
+            />
+          </div>
+          <p className="-mt-3 text-xs text-slate-500">
+            Tentativas a fornecedores: {number(outcomes.attempts)}, das quais {number(outcomes.failed_attempts)} falharam ({percent(outcomes.failed_attempts, outcomes.attempts)}%). Uma tentativa falhada não
+            significa um estudante sem resposta: o motor passa ao fornecedor seguinte e põe em pausa, durante algum tempo, quem atingiu o limite.
+          </p>
+        </>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <KpiCard icon="sparkles" label="Tentativas" value={number(total)} detail={hours === 24 ? "nas últimas 24 h" : "nos últimos 7 dias"} />
+          <KpiCard
+            icon="check"
+            label="Tentativas com sucesso"
+            value={total ? `${percent(total - failed, total)}%` : "—"}
+            detail={`${number(failed)} falharam (inclui as recuperadas pelo fornecedor seguinte)`}
+            tone={total && failed / total > 0.15 ? "alert" : "default"}
+          />
+          <KpiCard icon="clock" label="Tempo médio" value={avg ? `${(avg / 1000).toFixed(1).replace(".", ",")} s` : "—"} detail="até à resposta completa" />
+          <KpiCard icon="alert" label="Fornecedores em baixo" value={String(down.length)} detail={down.length ? "ver tabela" : "todos a responder"} tone={down.length ? "alert" : "default"} />
+        </div>
+      )}
 
       <Card title="Por fornecedor e modelo">
         {rows.length === 0 ? (
           <p className="px-5 pb-5 text-sm text-slate-400">Ainda sem pedidos neste período.</p>
         ) : (
-          <div className="overflow-x-auto px-5 pb-5">
+          <div className="relative overflow-x-auto px-5 pb-5">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-slate-400">
                 <tr>
@@ -173,12 +210,12 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
       </Card>
 
       {routesRes.data && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card title="Utilização por funcionalidade">
             {routesRes.data.length === 0 ? (
               <EmptyState icon="activity" title="Sem pedidos neste período" />
             ) : (
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead className="border-y border-slate-100 bg-slate-50/70">
                     <tr>
@@ -229,7 +266,7 @@ export default async function AdminAiPage({ searchParams }: PageProps<"/admin/ai
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         {byDayRes.data && (
           <Card title="Pedidos com sucesso por dia (14 dias)" className="lg:col-span-3">
             <div className="px-5 pb-5">

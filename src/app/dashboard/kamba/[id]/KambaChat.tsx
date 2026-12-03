@@ -130,7 +130,7 @@ export function KambaChat({ noteId, initial, available }: { noteId: string; init
           </div>
 
           <div className="border-t border-slate-100 px-5 pb-5 pt-3 md:px-6">
-            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-3">
+            <div className="-mx-1 flex gap-1.5 relative overflow-x-auto px-1 pb-3">
               {KAMBA_QUICK.map((q) => (
                 <button
                   key={q.label}
